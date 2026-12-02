@@ -13,6 +13,7 @@ class CodePayload(BaseModel):
     file_path: str | None = None
     model: str | None = None
     depth: Literal["tldr", "dev", "audit"] | None = None
+    tone: Literal["simple", "student"] | None = None
 
     @field_validator("raw_code")
     @classmethod
@@ -125,6 +126,34 @@ class SyncEnglishToCodePayload(BaseModel):
     session_id: str | None = None
     repository_name: str | None = None
     file_path: str | None = None
+
+    @field_validator("language")
+    @classmethod
+    def language_not_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Language cannot be empty or whitespace only")
+        return v.strip().lower()
+
+
+class SimpleSyncPayload(BaseModel):
+    original_code: str = Field(..., min_length=1, max_length=50000)
+    updated_english: str = Field(..., min_length=1, max_length=20000)
+    language: str = Field(..., min_length=1, max_length=30)
+    tone: Literal["simple", "student"] | None = None
+
+    @field_validator("original_code")
+    @classmethod
+    def original_code_not_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Code cannot be empty or whitespace only")
+        return v
+
+    @field_validator("updated_english")
+    @classmethod
+    def updated_english_not_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Updated English cannot be empty or whitespace only")
+        return v
 
     @field_validator("language")
     @classmethod

@@ -17,6 +17,7 @@ from app.core.rate_limit import rate_limiter
 from app.models.schemas import (
     EnglishUpdatePayload,
     GeneratePayload,
+    SimpleSyncPayload,
     SyncEnglishToCodePayload,
 )
 from app.repositories.privacy import may_store_code_history
@@ -371,3 +372,93 @@ async def function_sync_english_to_code(
         if isinstance(e, HTTPException):
             raise e
         raise HTTPException(status_code=500, detail="Synchronization failed. Please try again.")
+
+
+@router.post("/translate/sync", dependencies=[Depends(rate_limiter(20, 60))])
+async def translate_sync_v2(
+    request: Request,
+    payload: SimpleSyncPayload | SyncEnglishToCodePayload,
+    background_tasks: BackgroundTasks,
+    email: str | None = Depends(get_optional_user_email_from_request),
+):
+    """V2 Two-Way Sync endpoint accepting { original_code, updated_english, language } or blocks."""
+    if isinstance(payload, SyncEnglishToCodePayload):
+        return await function_sync_english_to_code(request, payload, background_tasks, email)
+
+    validate_code_input(payload.original_code)
+    payload.original_code = sanitise_input(payload.original_code, mode="sync-english-to-code", email=email)
+    payload.updated_english = sanitise_input(payload.updated_english, mode="sync-english-to-code", email=email)
+
+    is_pro, daily_limit, deduct_credit_flag, cooldown = await enforce_quotas_and_protection(
+        request, email, len(payload.original_code) + len(payload.updated_english)
+    )
+
+    privacy_mode = request.headers.get("X-Anuvaad-Privacy-Mode", "").lower()
+    is_ephemeral = privacy_mode == "ephemeral" or not (email and await may_store_code_history(email))
+
+    user_prompt = (
+        f"Programming Language: {payload.language}\n\n"
+        f"Original Code:\n{payload.original_code}\n\n"
+        f"Updated Plain English Instructions:\n{payload.updated_english}\n\n"
+        "Rewrite the code so it accurately implements the Updated Plain English Instructions while keeping unmodified parts clean and valid. "
+        "Return a JSON object with 'updated_code' (string) and 'blocks' (array of {id, code_snippet, english_translation})."
+    )
+
+    try:
+        response_text, model_used = await get_completion(
+            prompt=user_prompt,
+            system_instruction=SYNC_SYSTEM_INSTRUCTION,
+            mode="translation",
+            response_format="json_object",
+            use_r1=False,
+            source_language=payload.language,
+            ephemeral=is_ephemeral,
+        )
+
+        raw = json.loads(response_text)
+        updated_code = raw.get("updated_code", "")
+        raw_blocks = raw.get("blocks", [])
+        normalized_blocks = normalize_blocks(raw_blocks, model_used=model_used, tier="free")
+
+        vr = await _require_valid_generated_code(updated_code, payload.language)
+        verification_meta = {
+            "structural_similarity": round(vr.structural_similarity, 3),
+            "has_parse_errors": vr.has_parse_errors_in_target,
+            "warnings": vr.warnings,
+        }
+
+        audit_receipt = generate_audit_receipt(email or "anonymous", updated_code or user_prompt)
+        response_headers = {"X-Anuvaad-Audit-Digest": audit_receipt["audit_digest"]}
+        if is_ephemeral:
+            response_headers["X-Anuvaad-Privacy"] = "ephemeral; application-history-and-cache-skipped"
+
+        if email:
+            await record_successful_completion(email, is_pro, deduct_credit_flag, cooldown)
+            if not is_ephemeral:
+                _dispatch_history(
+                    background_tasks,
+                    user_email=email,
+                    mode="Two-Way Sync",
+                    source_language=payload.language,
+                    target_language="english",
+                    input_text=f"[ZDR-PROTECTED: {len(updated_code)} chars | {payload.language}→english]",
+                    input_hash=audit_receipt["audit_digest"],
+                    blocks=normalized_blocks,
+                    model_used=model_used,
+                )
+
+        return JSONResponse(
+            content={
+                "status": "success",
+                "updated_code": updated_code,
+                "blocks": normalized_blocks,
+                "model_used": model_used,
+                "verification": verification_meta,
+            },
+            headers=response_headers,
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("V2 Sync English to Code failed (%s)", type(e).__name__)
+        raise HTTPException(status_code=500, detail="Synchronization failed. Please try again.") from e

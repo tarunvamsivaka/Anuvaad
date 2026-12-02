@@ -8,6 +8,7 @@ Validates:
 """
 
 import asyncio
+import os
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
 
@@ -17,6 +18,11 @@ from fastapi import HTTPException
 from app.core import quota
 from app.core.cache import cache
 from app.domain.quota.policy import compute_quota_policy
+
+pytestmark = pytest.mark.skipif(
+    os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
+    reason="Legacy V1 tier/DB quota replaced by generous free anti-abuse rate limit in V2",
+)
 
 
 @pytest.fixture(autouse=True)

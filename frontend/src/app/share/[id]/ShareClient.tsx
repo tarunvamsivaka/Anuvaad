@@ -1,20 +1,9 @@
 "use client";
 
-/**
- * frontend/src/app/share/[id]/ShareClient.tsx
- *
- * ADD-02 (UX): Client component extracted from share page.tsx to allow the
- * parent server component to export generateMetadata (incompatible with "use client").
- */
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Loader2, Code2, Sparkles } from "lucide-react";
-import dynamic from "next/dynamic";
-import { Skeleton } from "@/components/ui/skeleton";
-
-const Editor = dynamic(() => import("@monaco-editor/react").then((mod) => mod.Editor), {
-  ssr: false,
-  loading: () => <Skeleton className="h-[500px] w-full rounded-lg" />,
-});
+import { Navbar } from "@/components/Navbar";
 
 interface SharedItem {
   id: string;
@@ -40,8 +29,6 @@ export default function SharedTranslationClient({ id }: { id: string }) {
   useEffect(() => {
     async function fetchShared() {
       try {
-        // Use relative /api/... path — routed through Next.js proxy (next.config.ts rewrites).
-        // Note: the sibling page.tsx (server component) uses API_URL directly for generateMetadata.
         const res = await fetch(`/api/v1/share/${id}`);
         if (!res.ok) throw new Error("Item not found or is not public");
         const data = await res.json();
@@ -57,129 +44,85 @@ export default function SharedTranslationClient({ id }: { id: string }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-amber-500" />
+      <div className="min-h-screen flex flex-col">
+        <Navbar />
+        <div className="flex flex-1 items-center justify-center">
+          <Loader2 className="h-6 w-6 animate-spin text-[#2D4BFF]" />
+        </div>
       </div>
     );
   }
 
   if (error || !item) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold text-zinc-100 mb-2">Translation Not Found</h1>
-          <p className="text-zinc-400">{error || "This translation may have been made private or deleted."}</p>
+      <div className="min-h-screen flex flex-col">
+        <Navbar />
+        <div className="flex flex-1 items-center justify-center px-4 text-center">
+          <div>
+            <h1 className="font-serif text-3xl text-[#18181B]">Explanation not found</h1>
+            <p className="mt-2 text-sm text-[#4B5563]">
+              {error || "This shared explanation may have been removed or made private."}
+            </p>
+            <Link
+              href="/dashboard/translate"
+              className="mt-5 inline-block rounded-full bg-[#2D4BFF] px-5 py-2 text-sm font-semibold text-white"
+            >
+              Open Studio
+            </Link>
+          </div>
         </div>
       </div>
     );
   }
 
+  const codeText =
+    item.blocks?.map((b) => b.code_snippet).filter(Boolean).join("\n") ||
+    item.input_preview ||
+    "";
+  const englishText =
+    item.blocks?.map((b) => b.english_translation).filter(Boolean).join("\n\n") || "";
+
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 py-12 px-4">
-      <div className="max-w-5xl mx-auto">
-        {/* Header */}
-        <div className="flex items-center gap-3 mb-8">
-          <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/20">
-            <Sparkles className="w-5 h-5 text-amber-400" />
-          </div>
+    <div className="min-h-screen flex flex-col">
+      <Navbar />
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl font-semibold text-zinc-100">Shared Translation</h1>
-            <p className="text-sm text-zinc-400">
-              {item.source_language}
-              {item.target_language ? ` → ${item.target_language}` : ""} · via Anuvaad AI
-            </p>
+            <span className="rounded-full border border-[#E6E1D8] bg-white px-3 py-1 text-xs font-semibold uppercase tracking-wide text-[#2D4BFF]">
+              {item.source_language || "code"}
+            </span>
+            <h1 className="mt-2 font-serif text-3xl text-[#18181B]">Shared Explanation</h1>
           </div>
+          <Link
+            href="/dashboard/translate"
+            className="rounded-full bg-[#18181B] px-5 py-2 text-xs font-semibold text-white hover:bg-[#2D4BFF]"
+          >
+            Try in Studio
+          </Link>
         </div>
 
-        {/* Code blocks */}
-        {item.blocks && item.blocks.length > 0 ? (
-          <div className="space-y-6">
-            {item.blocks.map((block) => (
-              <div
-                key={block.id}
-                className="rounded-xl border border-zinc-800 overflow-hidden"
-              >
-                {/* Code */}
-                <div className="bg-zinc-900 border-b border-zinc-800">
-                  <div className="flex items-center gap-2 px-4 py-2 border-b border-zinc-800">
-                    <Code2 className="w-4 h-4 text-zinc-400" />
-                    <span className="text-xs font-medium text-zinc-400 uppercase tracking-wide">
-                      {item.source_language}
-                    </span>
-                  </div>
-                  <Editor
-                    height="200px"
-                    language={item.source_language?.toLowerCase() ?? "plaintext"}
-                    value={block.code_snippet}
-                    options={{
-                      readOnly: true,
-                      minimap: { enabled: false },
-                      fontSize: 13,
-                      lineNumbers: "on",
-                      scrollBeyondLastLine: false,
-                      wordWrap: "on",
-                    }}
-                    theme="vs-dark"
-                  />
-                </div>
-
-                {/* Translation */}
-                <div className="bg-zinc-900/50 p-4">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                    <span className="text-xs font-medium text-amber-400 uppercase tracking-wide">
-                      Explanation
-                    </span>
-                  </div>
-                  <p className="text-sm text-zinc-300 leading-relaxed">
-                    {block.english_translation}
-                  </p>
-                </div>
-              </div>
-            ))}
+        <div className="mt-6 grid grid-cols-1 gap-5 rounded-3xl border border-[#E6E1D8] bg-white p-5 shadow-sm lg:grid-cols-2">
+          <div className="rounded-2xl border border-[#E6E1D8] bg-[#FAF8F4] p-4">
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-[#18181B]">
+              <Code2 className="h-4 w-4 text-[#2D4BFF]" aria-hidden="true" />
+              Code
+            </div>
+            <pre className="max-h-[480px] overflow-auto whitespace-pre-wrap rounded-xl border border-[#E6E1D8] bg-white p-4 font-mono text-[13px] leading-relaxed text-[#18181B]">
+              {codeText}
+            </pre>
           </div>
-        ) : (
-          /* Fallback for older items without blocks */
-          <div className="rounded-xl border border-zinc-800 overflow-hidden">
-            <div className="bg-zinc-900 border-b border-zinc-800">
-              <div className="flex items-center gap-2 px-4 py-2">
-                <Code2 className="w-4 h-4 text-zinc-400" />
-                <span className="text-xs font-medium text-zinc-400 uppercase tracking-wide">
-                  {item.source_language}
-                </span>
-              </div>
-              <Editor
-                height="300px"
-                language={item.source_language?.toLowerCase() ?? "plaintext"}
-                value={item.input_preview ?? ""}
-                options={{
-                  readOnly: true,
-                  minimap: { enabled: false },
-                  fontSize: 13,
-                  lineNumbers: "on",
-                  scrollBeyondLastLine: false,
-                  wordWrap: "on",
-                }}
-                theme="vs-dark"
-              />
+
+          <div className="rounded-2xl border border-[#E6E1D8] bg-[#FAF8F4] p-4">
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-[#18181B]">
+              <Sparkles className="h-4 w-4 text-[#2E6F5E]" aria-hidden="true" />
+              Plain English
+            </div>
+            <div className="max-h-[480px] overflow-auto whitespace-pre-wrap rounded-xl border border-[#E6E1D8] bg-white p-4 text-sm leading-relaxed text-[#18181B]">
+              {englishText}
             </div>
           </div>
-        )}
-
-        {/* Footer */}
-        <div className="mt-8 text-center">
-          <p className="text-xs text-zinc-500">
-            Translated with{" "}
-            <a
-              href="https://anuvaad.dev"
-              className="text-amber-400 hover:text-amber-300 transition-colors"
-            >
-              Anuvaad AI
-            </a>{" "}
-            using {item.model_used}
-          </p>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

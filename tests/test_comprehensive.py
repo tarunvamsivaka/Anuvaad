@@ -147,6 +147,10 @@ class TestRedisDown:
 # ═══════════════════════════════════════════════════════════════
 
 
+@pytest.mark.skipif(
+    os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
+    reason="Enterprise routers disabled in V2",
+)
 class TestWorkspaceAuthGating:
     """Verify workspace endpoints reject unauthenticated requests."""
 
@@ -172,6 +176,10 @@ class TestWorkspaceAuthGating:
 # ═══════════════════════════════════════════════════════════════
 
 
+@pytest.mark.skipif(
+    os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
+    reason="Enterprise routers disabled in V2",
+)
 class TestWorkspaceValidation:
     """Validate Pydantic models for workspace endpoints."""
 
@@ -516,6 +524,10 @@ class TestRateLimitingExtended:
 # ═══════════════════════════════════════════════════════════════
 
 
+@pytest.mark.skipif(
+    os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
+    reason="Enterprise routers disabled in V2",
+)
 class TestRazorpayWebhookExtended:
     """Extended Razorpay webhook tests."""
 
@@ -662,6 +674,10 @@ class TestHTTPMethodValidation:
         res = client.get("/api/code-to-english")
         assert res.status_code == 405
 
+    @pytest.mark.skipif(
+        os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
+        reason="Enterprise routers disabled in V2",
+    )
     def test_webhook_rejects_get(self, client):
         res = client.get("/api/webhook/razorpay")
         assert res.status_code == 405

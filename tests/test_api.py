@@ -5,7 +5,10 @@ Uses the monkey-patched LLM client from conftest.py
 so no real API calls are made.
 """
 
+import os
 from unittest.mock import MagicMock, patch
+
+import pytest
 
 from tests.sse_helpers import parse_sse_done
 
@@ -192,6 +195,10 @@ class TestCodeToCode:
         assert res.status_code == 422
 
 
+@pytest.mark.skipif(
+    os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
+    reason="Enterprise routers disabled in V2",
+)
 class TestRazorpayWebhook:
     """Tests for POST /api/webhook/razorpay."""
 
@@ -264,6 +271,10 @@ class TestRazorpayWebhook:
         assert res.status_code in (400, 422)
 
 
+@pytest.mark.skipif(
+    os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
+    reason="Enterprise routers disabled in V2",
+)
 class TestImportGist:
     """Tests for GET /api/import-gist."""
 

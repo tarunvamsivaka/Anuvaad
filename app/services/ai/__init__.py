@@ -50,6 +50,7 @@ from app.services.ai.prompts import (
     DEPTH_PREFIXES,
     SYNC_SYSTEM_INSTRUCTION,
     SYSTEM_INSTRUCTION,
+    TONE_PREFIXES,
 )
 from app.services.ai.streaming import (
     _build_streaming_providers,
@@ -63,6 +64,7 @@ __all__ = [
     "DEPTH_PREFIXES",
     "SYNC_SYSTEM_INSTRUCTION",
     "SYSTEM_INSTRUCTION",
+    "TONE_PREFIXES",
     "_build_streaming_providers",
     "_cerebras_client",
     "_clean_json_response",

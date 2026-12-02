@@ -47,6 +47,22 @@ DEPTH_PREFIXES: dict[str, str] = {
     ),
 }
 
+TONE_PREFIXES: dict[str, str] = {
+    "simple": (
+        "TONE: Simple (Age 10+).\n"
+        "Explain the code in warm, friendly, everyday English that an 8-12 year old child or complete beginner can understand immediately. "
+        "Use ZERO technical jargon (avoid words like 'instantiates', 'invokes', 'boolean', 'iterates', 'payload', 'callback', 'syntax'). "
+        "Instead, say things like 'keeps track of', 'checks if', 'repeats for each', 'shows on screen'. "
+        "Also include a top-level 'summary' key in the JSON object with 1-2 friendly sentences summarizing what the whole program does."
+    ),
+    "student": (
+        "TONE: Student (Structured Logic).\n"
+        "Explain each step clearly and logically for a student learning to code. "
+        "Name the variables and conditions clearly, explain why each step happens in order, and avoid overly dense enterprise jargon. "
+        "Also include a top-level 'summary' key in the JSON object with 1-2 clear sentences summarizing what the whole program does."
+    ),
+}
+
 SYNC_SYSTEM_INSTRUCTION = """
 You are an expert code synchronizer. You are given a program broken down into logical blocks. The user has modified some of the English translations/explanations of these blocks.
 

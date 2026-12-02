@@ -40,6 +40,7 @@ from app.services.ai.history import _dispatch_history_task
 from app.services.ai.prompts import (
     DEPTH_PREFIXES,
     SYSTEM_INSTRUCTION,
+    TONE_PREFIXES,
 )
 
 try:
@@ -246,12 +247,14 @@ async def stream_code_to_english(
 
         # Intelligent LLM Routing
         requested_model = getattr(payload, "model", None)
+        tone = getattr(payload, "tone", None)
         model_name = "deepseek-r1" if use_r1 else "standard"
         model = "deepseek-r1-distill-llama-70b" if use_r1 else "llama-3.3-70b-versatile"
 
-        key = cache_key(
-            payload.raw_code, payload.language, "code-to-english", f"{model_name}:{requested_model or 'auto'}"
-        )
+        suffix = f"{model_name}:{requested_model or 'auto'}"
+        if tone:
+            suffix = f"{suffix}:{tone}"
+        key = cache_key(payload.raw_code, payload.language, "code-to-english", suffix)
 
         if not ephemeral:
             # Check Semantic AST Cache first (deduplicates identical code with different comments/formatting)
@@ -322,8 +325,10 @@ async def stream_code_to_english(
             for idx, bp in enumerate(byok_list):
                 providers.insert(idx, bp)
 
+        tone_prefix = TONE_PREFIXES.get(tone or "", "")
         depth_prefix = DEPTH_PREFIXES.get(depth, "")
-        base_instruction = f"{depth_prefix}\n\n{SYSTEM_INSTRUCTION}".lstrip() if depth_prefix else SYSTEM_INSTRUCTION
+        prefix = "\n\n".join(p for p in (tone_prefix, depth_prefix) if p)
+        base_instruction = f"{prefix}\n\n{SYSTEM_INSTRUCTION}".lstrip() if prefix else SYSTEM_INSTRUCTION
         augmented_system = await _gw("_inject_symbol_contract", _inject_symbol_contract)(
             base_instruction, payload.raw_code, payload.language
         )

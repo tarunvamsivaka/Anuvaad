@@ -8,6 +8,7 @@ AI PR Reviewer diff engine, webhook signature verification, and background revie
 import hashlib
 import hmac
 import json
+import os
 from unittest.mock import patch
 
 import pytest
@@ -18,6 +19,11 @@ from app.services.pr_reviewer import (
     format_review_comment_body,
     generate_pr_review,
     parse_unified_diff,
+)
+
+pytestmark = pytest.mark.skipif(
+    os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
+    reason="Enterprise routers disabled in V2",
 )
 
 SAMPLE_DIFF = """diff --git a/src/auth.py b/src/auth.py

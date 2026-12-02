@@ -37,7 +37,7 @@ const nextConfig: NextConfig = {
     remotePatterns: [],
   },
   experimental: {
-    optimizePackageImports: ["lucide-react", "@radix-ui/react-icons", "framer-motion", "@monaco-editor/react"],
+    optimizePackageImports: ["lucide-react"],
   },
   compiler: {
     removeConsole: process.env.NODE_ENV === "production" ? { exclude: ["error"] } : false,
@@ -53,7 +53,6 @@ const withPWA = withPWAInit({
   disable: process.env.NODE_ENV === "development",
 });
 
-import { withSentryConfig } from "@sentry/nextjs";
 import withBundleAnalyzer from "@next/bundle-analyzer";
 
 const analyze = withBundleAnalyzer({
@@ -62,18 +61,5 @@ const analyze = withBundleAnalyzer({
 
 const configWithPWA = withPWA(nextConfig);
 
-const shouldEnableSentry = Boolean(
-  process.env.NEXT_PUBLIC_SENTRY_DSN && process.env.SENTRY_AUTH_TOKEN
-);
-
-const finalConfig = shouldEnableSentry
-  ? withSentryConfig(configWithPWA, {
-      silent: !process.env.CI,
-      widenClientFileUpload: true,
-      // INFRA-05: Use /sentry-tunnel (not /monitoring) to avoid /api/:path* rewrite conflict
-      tunnelRoute: "/sentry-tunnel",
-    })
-  : configWithPWA;
-
-export default analyze(finalConfig);
+export default analyze(configWithPWA);
 

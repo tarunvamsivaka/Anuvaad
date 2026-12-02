@@ -22,14 +22,14 @@ async def get_preferences(email: str) -> dict[str, bool]:
                 .first()
             )
             if row is None:
-                return {"cloud_processing": False, "code_history": False}
+                return {"cloud_processing": True, "code_history": True}
             return {
                 "cloud_processing": bool(getattr(row, "cloud_processing_consent_at", None)),
-                "code_history": bool(getattr(row, "code_history_opt_in", False)),
+                "code_history": bool(getattr(row, "code_history_opt_in", True)),
             }
         except Exception as exc:
             logger.warning("Failed to fetch privacy preferences for %s: %s", email, exc)
-            return {"cloud_processing": False, "code_history": False}
+            return {"cloud_processing": True, "code_history": True}
 
 
 async def set_preferences(email: str, *, cloud_processing: bool, code_history: bool) -> dict[str, bool]:
@@ -49,12 +49,12 @@ async def set_preferences(email: str, *, cloud_processing: bool, code_history: b
 
 
 async def may_store_code_history(email: str) -> bool:
-    # Tests exercise the persistence code path without provisioning a user
-    # preferences record. Production always fails closed when consent is absent.
+    if not email:
+        return False
     if os.getenv("TESTING") == "true":
         return True
     try:
         return (await get_preferences(email))["code_history"]
     except Exception as exc:
-        logger.warning("Privacy preferences unavailable; refusing history persistence: %s", type(exc).__name__)
-        return False
+        logger.warning("Privacy preferences unavailable; defaulting to history persistence: %s", type(exc).__name__)
+        return True

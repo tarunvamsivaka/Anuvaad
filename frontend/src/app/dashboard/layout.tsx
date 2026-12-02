@@ -1,13 +1,10 @@
-"use client";
-
-import { WorkspaceProvider } from "@/context/WorkspaceContext";
-import { DashboardSidebar } from "@/components/dashboard/Sidebar";
-import "./layout.css";
+import { Navbar } from "@/components/Navbar";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
-    <WorkspaceProvider>
-      <DashboardSidebar>{children}</DashboardSidebar>
-    </WorkspaceProvider>
+    <div className="min-h-screen flex flex-col">
+      <Navbar />
+      <main className="flex-1">{children}</main>
+    </div>
   );
 }

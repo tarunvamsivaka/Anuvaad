@@ -1,8 +1,16 @@
 """Tests for modernize router: repository dependency analysis and impact calculation."""
 
+import os
+
+import pytest
 from fastapi.testclient import TestClient
 
 from main import app
+
+pytestmark = pytest.mark.skipif(
+    os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
+    reason="Enterprise routers disabled in V2",
+)
 
 client = TestClient(app)
 

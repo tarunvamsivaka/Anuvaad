@@ -7,6 +7,8 @@ Tests payload limits, boundary conditions, and response normalization.
 import os
 import sys
 
+import pytest
+
 # Add parent directory to path so we can import main
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -330,6 +332,10 @@ class TestEnglishToCodeSanitisation:
 # ── TEST-03: Webhook idempotency ──
 
 
+@pytest.mark.skipif(
+    os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
+    reason="Enterprise routers disabled in V2",
+)
 class TestWebhookIdempotency:
     """TEST-03: Razorpay webhook duplicate event guard."""
 

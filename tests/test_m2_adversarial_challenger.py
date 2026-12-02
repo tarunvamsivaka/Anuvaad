@@ -108,6 +108,10 @@ class TestQuotaPolicyExtremeInputs:
             assert p.cooldown == 0
 
 
+@pytest.mark.skipif(
+    os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
+    reason="Legacy V1 tier/char limits replaced in V2",
+)
 class TestCharacterBoundaryEnforcement:
     """Stress test character count boundaries in enforce_quotas_and_protection()."""
 

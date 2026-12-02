@@ -2,6 +2,7 @@ import base64
 import os
 from unittest.mock import MagicMock, patch
 
+import pytest
 from fastapi import Request
 from fastapi.testclient import TestClient
 
@@ -60,10 +61,18 @@ class TestSecurityBoundaries:
             assert detected_ip == "10.0.0.1"
 
     # 3. Cryptographic Webhook Replay and Forgery Defense
+    @pytest.mark.skipif(
+        os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
+        reason="Enterprise routers disabled in V2",
+    )
     def test_stripe_webhook_rejects_missing_signature(self):
         resp = client.post("/api/v1/billing/webhook/stripe", json={"type": "ping"})
         assert resp.status_code in (400, 401, 403, 422, 503)
 
+    @pytest.mark.skipif(
+        os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
+        reason="Enterprise routers disabled in V2",
+    )
     def test_stripe_webhook_rejects_forged_signature(self):
         import stripe
 
@@ -81,6 +90,10 @@ class TestSecurityBoundaries:
             )
             assert resp.status_code == 400
 
+    @pytest.mark.skipif(
+        os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
+        reason="Enterprise routers disabled in V2",
+    )
     def test_razorpay_webhook_rejects_forged_signature(self):
         with (
             patch("app.routers.billing.RAZORPAY_WEBHOOK_SECRET", "secret_123"),

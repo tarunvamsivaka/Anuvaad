@@ -6,6 +6,8 @@ Covers auth gating, tier quotas, cooldowns, billing flag, protection modes, and 
 import os
 from unittest.mock import patch
 
+import pytest
+
 import main as app_module
 from tests.sse_helpers import parse_sse_done
 
@@ -39,6 +41,10 @@ class TestAnonymousTranslationAccess:
         assert isinstance(parse_sse_done(res), list)
 
 
+@pytest.mark.skipif(
+    os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
+    reason="Enterprise routers and V1 tier gating disabled in V2",
+)
 class TestUserTiersAndQuotas:
     """Verify Free, Pro, and Admin quota enforcement."""
 
@@ -81,6 +87,10 @@ class TestUserTiersAndQuotas:
             app_module.app.dependency_overrides.pop(app_module.get_user_email_from_request, None)
 
 
+@pytest.mark.skipif(
+    os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
+    reason="Enterprise routers and V1 cooldown gating disabled in V2",
+)
 class TestCooldownEnforcement:
     """Verify per-user cooldown rate limits."""
 
@@ -102,6 +112,10 @@ class TestCooldownEnforcement:
             assert "cooldown active" in res.json()["detail"].lower()
 
 
+@pytest.mark.skipif(
+    os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
+    reason="Enterprise routers disabled in V2",
+)
 class TestBillingGating:
     """Verify billing endpoints return 503 when ENABLE_BILLING=false."""
 
@@ -167,6 +181,10 @@ class TestAdminDashboardStats:
             app_module.app.dependency_overrides.pop(app_module.get_user_email, None)
 
 
+@pytest.mark.skipif(
+    os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
+    reason="Enterprise routers and V1 protection modes disabled in V2",
+)
 class TestProtectionModes:
     """Verify Protection Mode limits and scaling."""
 

@@ -1,4 +1,13 @@
-import { TranslationBlock } from '@/features/translate/_types';
+export interface TranslationBlock {
+  id: string;
+  code_snippet: string;
+  english_translation: string;
+  model_used?: string;
+  startLine?: number;
+  endLine?: number;
+  start_line?: number;
+  end_line?: number;
+}
 import { extractAstLineRanges, AstCodeRange } from './ast-line-mapper';
 
 export interface LocalEngineOptions {

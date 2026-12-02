@@ -72,6 +72,10 @@ class TestSanitisation:
         assert "non-printable" in exc_info.value.detail.lower()
 
 
+@pytest.mark.skipif(
+    os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
+    reason="Enterprise routers disabled in V2",
+)
 class TestRazorpayWebhookSecurity:
     """Test Razorpay webhook authentication and signature verification."""
 
@@ -176,6 +180,10 @@ class TestAdvancedSecurity:
         assert headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
         assert "default-src 'self'" in headers.get("Content-Security-Policy", "")
 
+    @pytest.mark.skipif(
+        os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
+        reason="Enterprise routers disabled in V2",
+    )
     def test_csrf_origin_matching_in_production(self, client):
         """
         In production mode, mutating requests (POST/PATCH/DELETE) without

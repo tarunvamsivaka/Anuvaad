@@ -385,74 +385,58 @@ async def enforce_quotas_and_protection(
                 detail="Cloud processing requires explicit consent.",
             )
 
-    mode = await get_active_protection_mode()
+    # ── Generous Free Anti-Abuse Rate Limit (no Pro/billing gating) ──
+    today_str = datetime.now(UTC).strftime("%Y-%m-%d")
+    window = _seconds_until_midnight_utc()
 
-    # ── Guest rate limiting (5 translations/day per client IP) ──
     if not email:
         client_ip = get_client_ip(request)
-        policy = compute_quota_policy(is_pro=False, is_admin=False, is_guest=True, mode=mode)
+        guest_daily_limit = int(os.getenv("LIMIT_GUEST_DAILY", "50"))
+        guest_char_limit = int(os.getenv("LIMIT_GUEST_CHARS", "20000"))
 
-        if policy.char_limit != -1 and char_count > policy.char_limit:
+        if char_count > guest_char_limit:
             raise HTTPException(
                 status_code=413,
-                detail=f"Input size ({char_count} chars) exceeds the guest limit of {policy.char_limit} chars.",
+                detail=f"Input size ({char_count} chars) exceeds the guest limit of {guest_char_limit} chars.",
             )
 
-        today_str = datetime.now(UTC).strftime("%Y-%m-%d")
         guest_key = f"guest_daily_usage:{client_ip}:{today_str}"
-        guest_window = _seconds_until_midnight_utc()
-        guest_usage = await cache.incr_rate_limit(guest_key, guest_window)
+        guest_usage = await cache.incr_rate_limit(guest_key, window)
 
-        if guest_usage > policy.daily_limit:
+        if guest_usage > guest_daily_limit:
             raise_quota_429(
-                detail=f"Daily translation limit reached for guest tier ({policy.daily_limit}/{policy.daily_limit}).",
+                detail=f"Daily anti-abuse limit reached ({guest_daily_limit}/{guest_daily_limit}). Please try again tomorrow.",
                 limit_type="guest_daily_limit",
-                retry_after_seconds=guest_window,
-                tier_limit=policy.daily_limit,
+                retry_after_seconds=window,
+                tier_limit=guest_daily_limit,
             )
 
-        return False, policy.daily_limit, False, policy.cooldown
+        return False, guest_daily_limit, False, 0
 
-    # ── Signed-in User ──
-    is_pro = await get_user_pro_status(email)
+    # ── Signed-in User (100% Free, generous anti-abuse limit) ──
     is_admin = email.lower() in ADMIN_EMAILS
-    policy = compute_quota_policy(is_pro=is_pro, is_admin=is_admin, mode=mode)
-    daily_limit, char_limit, cooldown = policy.daily_limit, policy.char_limit, policy.cooldown
+    daily_limit = -1 if is_admin else int(os.getenv("LIMIT_FREE_DAILY", "500"))
+    char_limit = 50000
 
-    if char_limit != -1 and char_count > char_limit:
+    if char_count > char_limit:
         raise HTTPException(
             status_code=413,
-            detail=f"Input size ({char_count} chars) exceeds the current limit of {char_limit} chars for your tier and protection mode.",
+            detail=f"Input size ({char_count} chars) exceeds the limit of {char_limit} chars.",
         )
 
-    if cooldown > 0:
-        cooldown_key = f"cooldown:{email}"
-        cooldown_active = await cache.get(cooldown_key)
-        if cooldown_active:
+    if not is_admin and daily_limit != -1:
+        user_key = _quota_user_key(email)
+        usage_key = f"user_daily_usage:{user_key}:{today_str}"
+        today_usage = await cache.incr_rate_limit(usage_key, window)
+        if today_usage > daily_limit:
             raise_quota_429(
-                detail=f"Please wait {cooldown} seconds between requests. Cooldown active.",
+                detail=f"Daily anti-abuse limit reached ({daily_limit}/{daily_limit}). Your limit resets daily.",
                 limit_type="user_daily_limit",
-                retry_after_seconds=cooldown,
+                retry_after_seconds=window,
                 tier_limit=daily_limit,
             )
 
-    deduct_credit_flag = False
-    if not is_pro and not is_admin and daily_limit != -1:
-        today_usage = await increment_today_usage_count(email)
-        user_window = _seconds_until_midnight_utc()
-
-        if today_usage > daily_limit:
-            deduct_credit_flag = True
-            credits = await get_user_credits(email)
-            if credits <= 0:
-                raise_quota_429(
-                    detail=f"Daily translation limit reached for free tier ({daily_limit}/{daily_limit}). Your limit resets daily.",
-                    limit_type="user_daily_limit",
-                    retry_after_seconds=user_window,
-                    tier_limit=daily_limit,
-                )
-
-    return is_pro, daily_limit, deduct_credit_flag, cooldown
+    return False, daily_limit, False, 0
 
 
 async def enforce_workspace_quota(

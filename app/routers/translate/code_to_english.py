@@ -19,6 +19,7 @@ from app.models.schemas import CodePayload
 from app.repositories.privacy import may_store_code_history
 from app.services.ai import (
     SYSTEM_INSTRUCTION,
+    TONE_PREFIXES,
     find_stale_translation,
     get_completion,
     normalize_blocks,
@@ -29,6 +30,157 @@ from .dependencies import dispatch_history as _dispatch_history
 from .dependencies import require_valid_generated_blocks, sanitise_input, validate_code_input
 
 router = APIRouter()
+
+
+def format_plain_english_response(
+    blocks: list,
+    summary: str | None = None,
+    tone: str | None = None,
+) -> str:
+    """Format normalized explanation blocks into clean plain English."""
+    steps = [
+        str(b.get("english_translation", "")).strip()
+        for b in blocks
+        if isinstance(b, dict) and str(b.get("english_translation", "")).strip()
+    ]
+    if not steps:
+        return ""
+
+    clean_summary = (summary or "").strip()
+    if not clean_summary:
+        clean_summary = steps[0]
+
+    if tone == "simple" or tone is None:
+        numbered = "\n".join(f"{i}. {step}" for i, step in enumerate(steps, start=1))
+        return f"What this does:\n{clean_summary}\n\nStep by step:\n{numbered}"
+
+    # "student" tone: structured step-by-step logic
+    numbered = "\n".join(f"{i}. {step}" for i, step in enumerate(steps, start=1))
+    return f"Overview:\n{clean_summary}\n\nStep-by-step logic:\n{numbered}"
+
+
+@router.post("/translate/code-to-english", dependencies=[Depends(rate_limiter(20, 60))])
+async def translate_code_to_english_v2(
+    request: Request,
+    payload: CodePayload,
+    background_tasks: BackgroundTasks,
+    email: str | None = Depends(get_optional_user_email_from_request),
+):
+    """V2 Code-to-English endpoint with Simple (Age 10+) and Student tones."""
+    validate_code_input(payload.raw_code)
+    payload.raw_code = sanitise_input(payload.raw_code, mode="code-to-english", email=email)
+
+    is_pro, daily_limit, deduct_credit_flag, cooldown = await enforce_quotas_and_protection(
+        request, email, len(payload.raw_code)
+    )
+
+    tone = payload.tone or "simple"
+    privacy_mode = request.headers.get("X-Anuvaad-Privacy-Mode", "").lower()
+    is_ephemeral = privacy_mode == "ephemeral" or not (email and await may_store_code_history(email))
+
+    model_name = "standard"
+    key = cache_key(payload.raw_code, payload.language, "code-to-english", f"{model_name}:{tone}")
+
+    audit_receipt = generate_audit_receipt(email or "anonymous", payload.raw_code)
+    response_headers = {"X-Anuvaad-Audit-Digest": audit_receipt["audit_digest"]}
+    if is_ephemeral:
+        response_headers["X-Anuvaad-Privacy"] = "ephemeral; application-history-and-cache-skipped"
+
+    if not is_ephemeral:
+        cached = await cache.get(key)
+        if cached and isinstance(cached, dict) and "blocks" in cached:
+            await metrics.record_cache_hit()
+            if email:
+                await record_successful_completion(email, is_pro, deduct_credit_flag, cooldown)
+                _dispatch_history(
+                    background_tasks,
+                    user_email=email,
+                    mode="Code → English",
+                    source_language=payload.language,
+                    target_language="english",
+                    input_text=f"[ZDR-PROTECTED: {len(payload.raw_code)} chars | {payload.language}]",
+                    input_hash=audit_receipt["sha256_input_hash"],
+                    blocks=cached["blocks"],
+                    model_used=cached.get("model_used", model_name),
+                    workspace_id=payload.workspace_id,
+                    session_id=payload.session_id,
+                    repository_name=payload.repository_name,
+                    file_path=payload.file_path,
+                )
+            return JSONResponse(content=cached, headers=response_headers)
+
+    await metrics.record_cache_miss()
+
+    tone_prefix = TONE_PREFIXES.get(tone, TONE_PREFIXES["simple"])
+    system_instruction = f"{tone_prefix}\n\n{SYSTEM_INSTRUCTION}"
+    user_prompt = f"Programming Language: {payload.language}\n\nCode to Analyze/Translate:\n{payload.raw_code}"
+
+    user_llm_key = request.headers.get("X-User-LLM-Key")
+    try:
+        response_text, model_used = await get_completion(
+            prompt=user_prompt,
+            system_instruction=system_instruction,
+            mode="explanation",
+            response_format="json_object",
+            use_r1=False,
+            source_language=payload.language,
+            ephemeral=is_ephemeral,
+            user_llm_key=user_llm_key,
+        )
+        raw = json.loads(response_text)
+        summary = raw.get("summary") if isinstance(raw, dict) else None
+        result = normalize_blocks(raw, model_used=model_used, tier="free")
+        await require_valid_generated_blocks(
+            result,
+            source_code=payload.raw_code,
+            source_language=payload.language,
+            target_language=payload.language,
+        )
+
+        plain_english = format_plain_english_response(result, summary=summary, tone=tone)
+        response_body = {
+            "plain_english": plain_english,
+            "blocks": result,
+            "model_used": model_used,
+            "tone": tone,
+        }
+
+        if not is_ephemeral:
+            await cache.put(key, response_body, 86400 * 7)
+
+        if email:
+            await record_successful_completion(email, is_pro, deduct_credit_flag, cooldown)
+            if not is_ephemeral:
+                _dispatch_history(
+                    background_tasks,
+                    user_email=email,
+                    mode="Code → English",
+                    source_language=payload.language,
+                    target_language="english",
+                    input_text=f"[ZDR-PROTECTED: {len(payload.raw_code)} chars | {payload.language}]",
+                    input_hash=audit_receipt["sha256_input_hash"],
+                    blocks=result,
+                    model_used=model_used,
+                    workspace_id=payload.workspace_id,
+                    session_id=payload.session_id,
+                    repository_name=payload.repository_name,
+                    file_path=payload.file_path,
+                )
+
+        if is_ephemeral:
+            del user_prompt
+            del response_text
+            del raw
+
+        return JSONResponse(content=response_body, headers=response_headers)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("V2 Code to English failed", error_type=type(e).__name__)
+        raise HTTPException(
+            status_code=500,
+            detail="Translation engine returned an error. Please try again.",
+        ) from e
 
 
 @router.post("/code-to-english", response_class=StreamingResponse, dependencies=[Depends(rate_limiter(10, 60))])

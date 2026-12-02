@@ -21,6 +21,11 @@ from app.core.auth import get_user_email
 from app.domain.billing.service import BillingService, PaymentAlreadyProcessedError, PaymentResult
 from app.main import app
 
+pytestmark = pytest.mark.skipif(
+    os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
+    reason="Enterprise routers disabled in V2",
+)
+
 # ── 1. Free-Beta Billing Bypass & Dormancy Tests ──
 
 
