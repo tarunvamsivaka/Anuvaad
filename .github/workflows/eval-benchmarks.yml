@@ -1,16 +1,7 @@
 name: Verifiable Evaluation Harness
 
 on:
-  push:
-    branches: [master, main]
-    paths:
-      - "scripts/eval_harness/**"
-      - "app/services/ai.py"
-      - "app/services/pr_reviewer.py"
   workflow_dispatch:
-  schedule:
-    # Run nightly at 03:00 UTC (Zero-budget GitHub Actions free runner)
-    - cron: "0 3 * * *"
 
 permissions:
   contents: read

@@ -1,45 +1,43 @@
-# Project Rules: Anuvaad AI Code Translation Platform
+# Project Rules: Anuvaad V2
 
-## Architecture & Technology Stack
-- **Frontend**: Next.js 16.3 (App Router), React 19.2, TypeScript 5 (strict mode), Tailwind CSS v4, Monaco Editor (`@monaco-editor/react`), Zustand, SWR.
-- **Backend**: FastAPI 0.139, Python 3.11–3.13, Pydantic V2, SQLAlchemy 2.0 (asyncio + asyncpg), Alembic, Celery, Uvicorn.
-- **AST Parsing Engine**: Tree-sitter 0.23 multi-language AST parser (`app/services/ast_parser.py`) for boundary extraction, symbol contracts, and structural diffing.
-- **Database & Cache**: Supabase PostgreSQL with `pgvector` for semantic code search; Upstash Redis for caching and rate limiting.
-- **Payments**: Stripe Hosted Checkout & Customer Portal with HMAC webhook signature verification.
+## Executive Mandate & V2 Guardrails (Non-Negotiable)
 
-## Core Architectural Invariants
+Anuvaad V2 is a **lightweight, calm, 3-page editorial web app** for kids (8–15), students, and non-coders. Every future change MUST strictly preserve these invariants:
 
-### 1. Verifiable Zero Code Retention (ZDR)
-- Source code inputs must stream through volatile RAM buffers only and must NEVER be logged to disks, non-ephemeral files, or external model training pools.
-- Every translation must generate an HMAC-SHA256 audit digest (`sha256(secret, user_id + timestamp + code_hash)`).
-- Never commit or log API keys or secrets.
+1. **3-Page Layout Only**:
+   - `/` — Editorial Homepage with live interactive two-way playground
+   - `/dashboard/translate` — Two-pane Studio (`/dashboard` redirects here)
+   - `/dashboard/history` — Saved Explanations list (plus `/signin` and `/share/[id]`)
+   - **DO NOT** re-add multi-section sidebars, dashboard overview skeletons, PR Review, Team Workspaces, RBAC, BYOK Vault, Offline AST X-Ray, CS Audit mode, or enterprise cockpit UI.
 
-### 2. Zero-Budget Operational Discipline ($0.00 / Month)
-- All compute, database, cache, background queue, and AI inference must run on perpetual free tiers until customer revenue subsidizes dedicated scaling.
-- Multi-tier AI Gateway routing:
-  1. Tier 1: Cerebras Cloud (Llama 3.3 70B via ultra-fast LPU inference)
-  2. Tier 2: Google Gemini 2.0 Flash (OpenAI-compatible client / native SDK)
-  3. Tier 3: DeepSeek V3 / R1
-  4. Tier 4: OpenRouter Free models
-  5. Tier 5: Local Ollama fallback
-- Avoid synthetic keep-alive pings or idle container sleep hacks; utilize proper stateless architectures.
+2. **Editorial Design System & Typography**:
+   - Warm paper canvas `#FAF8F4`, card surface `#FFFFFF`, warm surface `#F3EFE7`, ink `#18181B`, muted ink `#4B5563`, hairline border `#E6E1D8`, primary accent `#2D4BFF`, terracotta `#C25934`, sage `#2E6F5E`.
+   - Fonts via `next/font/google`: `Newsreader` (serif display), `Figtree` (sans UI), `JetBrains Mono` (code), `Caveat` (doodle notes).
+   - Pure inline SVG doodles with lightweight CSS `@keyframes` (`prefers-reduced-motion` respected).
+   - Calm inline `NoticeCard` (`#F3EFE7` / `#E6E1D8` / `#C25934`) for errors instead of harsh red error toasts.
 
-### 3. Deterministic AST Boundary Validation
-- Never return unvalidated LLM output to users.
-- Always validate syntax and extract symbol boundaries using `app/services/ast_parser.py`.
-- Check `node.has_error` to catch syntax errors or malformed brackets before output serialization.
+3. **Zero Heavy Client Bundles**:
+   - Use lightweight native `<textarea>` editors.
+   - **NEVER** re-add `@monaco-editor/react`, `@babel/*`, `framer-motion`, `posthog-js`, `@sentry/nextjs`, `cmdk`, or `canvas-confetti`.
 
-### 4. Backend (FastAPI + Async Python) Guidelines
-- Always use asynchronous database drivers (`asyncpg`) and SQLAlchemy 2.0 async sessions.
-- Endpoints must never block the event loop with synchronous I/O or heavy CPU-bound parsing (use `asyncio.to_thread` for Tree-sitter parsing).
-- Enforce strict Pydantic V2 schemas for request and response validation.
-- Implement keyset pagination (`(created_at, id) < (cursor_time, cursor_id)`) instead of `OFFSET / LIMIT` on large tables.
+4. **Zero Billing, Pricing, or Pro-Plan Gating**:
+   - **ZERO** Stripe, Razorpay, subscriptions, pricing pages, upgrade modals, or `"Daily limit loading"` counters in the UI.
+   - Backend uses a single generous free anti-abuse rate limit (`app/core/quota.py`).
+   - `ENABLE_ENTERPRISE_ROUTERS=false` by default in `app/main.py`.
 
-### 5. Frontend & UI Guidelines
-- Adhere to the Wispr Flow design system: clean neutral surfaces (`#ffffff`, `#f8fafc`, `#0f172a`), precision monospace (`JetBrains Mono`), and high-density code surfaces.
-- Avoid heavy 3D canvas blockers, CPU-hogging particle systems, or scroll hijacking libraries.
-- Maintain full WCAG AA accessibility: all interactive elements require accessible names, keyboard focus rings, and proper ARIA roles.
+5. **4-Provider Free-Tier AI Failover**:
+   - Order in `app/services/ai/completion.py` & `streaming.py`:
+     1. Groq (`openai/gpt-oss-120b` → `openai/gpt-oss-20b`)
+     2. Google Gemini (`gemini-2.5-flash`)
+     3. NVIDIA NIM (`meta/llama-3.1-8b-instruct` via `https://integrate.api.nvidia.com/v1`)
+     4. OpenRouter (`openrouter/free`)
+   - Provider HTTP errors (`401`/`403`/`404`/`410`/`429`/`5xx`) must log a warning and fall through cleanly to the next provider.
 
-### 6. Testing & CI Invariants
-- Verify changes against both backend (`pytest tests/`) and frontend (`vitest run`) test tracks.
-- Ensure `npm run build` exits with code 0 and zero lint or type errors before completing work.
+6. **ZDR, AST Validation & Default History**:
+   - Never commit or log API keys, secrets, or raw user code (`_clean_env` in `app/core/config.py` strips stray quotes/whitespace).
+   - Validate generated code syntax via `app/services/ast_parser.py` (`asyncio.to_thread`).
+   - Signed-in users get Cloud AI explanations and automatic history persistence by default (`app/repositories/privacy.py`).
+
+7. **Testing & Build Gates**:
+   - Run `python -m pytest -q` (with `ENABLE_ENTERPRISE_ROUTERS=false` by default).
+   - Run `npm run typecheck` and `npm run build` in `frontend/` and confirm exit code `0`.

@@ -539,12 +539,12 @@ class TestTier1Feature12DeploymentGuide:
 
     def test_f12_1_deployment_guide_exists(self):
         root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        guide_path = os.path.join(root_dir, "ZERO_BUDGET_DEPLOYMENT.md")
+        guide_path = os.path.join(root_dir, "docs", "archive", "ZERO_BUDGET_DEPLOYMENT.md")
         assert os.path.exists(guide_path)
 
     def test_f12_2_deployment_guide_contains_env_vars(self):
         root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        guide_path = os.path.join(root_dir, "ZERO_BUDGET_DEPLOYMENT.md")
+        guide_path = os.path.join(root_dir, "docs", "archive", "ZERO_BUDGET_DEPLOYMENT.md")
         with open(guide_path, encoding="utf-8") as f:
             content = f.read()
         assert "SUPABASE_URL" in content
@@ -554,14 +554,14 @@ class TestTier1Feature12DeploymentGuide:
 
     def test_f12_3_deployment_guide_contains_gunicorn_command(self):
         root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        guide_path = os.path.join(root_dir, "ZERO_BUDGET_DEPLOYMENT.md")
+        guide_path = os.path.join(root_dir, "docs", "archive", "ZERO_BUDGET_DEPLOYMENT.md")
         with open(guide_path, encoding="utf-8") as f:
             content = f.read()
         assert "uvicorn" in content.lower() or "gunicorn" in content.lower()
 
     def test_f12_4_deployment_guide_contains_free_tier_limits(self):
         root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        guide_path = os.path.join(root_dir, "ZERO_BUDGET_DEPLOYMENT.md")
+        guide_path = os.path.join(root_dir, "docs", "archive", "ZERO_BUDGET_DEPLOYMENT.md")
         with open(guide_path, encoding="utf-8") as f:
             content = f.read()
         assert "14,400" in content or "Groq" in content
@@ -569,7 +569,7 @@ class TestTier1Feature12DeploymentGuide:
 
     def test_f12_5_deployment_guide_specifies_health_endpoint(self):
         root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        guide_path = os.path.join(root_dir, "ZERO_BUDGET_DEPLOYMENT.md")
+        guide_path = os.path.join(root_dir, "docs", "archive", "ZERO_BUDGET_DEPLOYMENT.md")
         with open(guide_path, encoding="utf-8") as f:
             content = f.read()
         assert "/api/health" in content or "health" in content.lower()

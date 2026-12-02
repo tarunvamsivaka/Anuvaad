@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-03
+
+### Changed
+- **Lightweight 3-Page Editorial Reset:** Replaced the V1 multi-page enterprise cockpit with a calm 3-page editorial web app (`/` Home, `/dashboard/translate` Studio, `/dashboard/history` Saved) built on `#FAF8F4` paper surfaces, `Newsreader` + `Figtree` + `JetBrains Mono` + `Caveat` typography, and inline SVG doodles.
+- **Frontend Diet:** Removed `@monaco-editor/react`, `@babel/*`, `framer-motion`, `posthog-js`, `@sentry/nextjs`, `cmdk`, and `canvas-confetti` in favor of native `<textarea>` editors and CSS animations.
+- **4-Provider Free-Tier AI Failover:** Added `NVIDIA_API_KEY` (`https://integrate.api.nvidia.com/v1`) and updated the failover chain to Groq (`openai/gpt-oss-120b` → `openai/gpt-oss-20b`) → Gemini (`gemini-2.5-flash`) → NVIDIA NIM (`meta/llama-3.1-8b-instruct`) → OpenRouter (`openrouter/free`).
+- **Streamlined API & Free Access:** Gated legacy enterprise routers behind `ENABLE_ENTERPRISE_ROUTERS=false`, removed Pro/billing UI gating, defaulted authenticated privacy preferences to allow Cloud AI and history saving, and added `/api/v1/translate/code-to-english` (`simple` / `student` tones) and `/api/v1/translate/sync`.
+- **Resilience & Error UX:** Added `_clean_env()` sanitization in `app/core/config.py`, a 10s `AbortController` timeout on Saved History loading, and a calm inline `NoticeCard` with retry/dismiss actions.
+
 ### Data integrity
 - Added `docs/REAL_DATA_AUDIT.md` documenting that the checked-in benchmark scorecard has stale/inconsistent repository metadata and labels transform validation as upstream test success. No replacement figures were invented because no dated authoritative source or upstream test results were supplied.
 

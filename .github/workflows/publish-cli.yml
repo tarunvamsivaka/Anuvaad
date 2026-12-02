@@ -1,9 +1,6 @@
 name: Publish @anuvaad/cli to npm
 
 on:
-  push:
-    tags:
-      - 'cli-v*'          # Trigger on tags like cli-v1.0.1
   workflow_dispatch:
     inputs:
       dry_run:

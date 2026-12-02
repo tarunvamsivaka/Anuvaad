@@ -1,9 +1,6 @@
 name: Release Developer Ecosystem Clients
 
 on:
-  push:
-    tags:
-      - "v*.*.*"
   workflow_dispatch:
 
 permissions:

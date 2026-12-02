@@ -50,7 +50,7 @@ jobs:
       - name: Run tests
         env:
           GROQ_API_KEY: test_key_for_ci
-          DEEPSEEK_API_KEY: test_key_for_ci
+          ENABLE_ENTERPRISE_ROUTERS: "false"
           TESTING: "true"
           SUPABASE_URL: https://placeholder.supabase.co
           SUPABASE_ANON_KEY: placeholder_key_for_ci
