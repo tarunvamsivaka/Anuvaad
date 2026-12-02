@@ -35,14 +35,11 @@ export default defineConfig({
    * TEST-02: Cross-browser coverage is preserved for local dev. */
   projects: process.env.CI
     ? [
-        { name: 'setup', testMatch: 'e2e/auth.setup.ts' },
         {
           name: 'chromium',
           use: {
             ...devices['Desktop Chrome'],
-            storageState: 'playwright/.auth/user.json',
           },
-          dependencies: ['setup'],
         },
       ]
     : [
