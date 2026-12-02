@@ -18,7 +18,7 @@ MAX_HISTORY_PAGE_SIZE = 100  # Maximum `limit` allowed in /api/history
 DEFAULT_HISTORY_PAGE_SIZE = 20  # Default page size when no `limit` param supplied
 
 # ── Code Input Validation ──
-MIN_PRINTABLE_CHAR_RATIO = 0.10  # 10% of input must be printable (rejects binary blobs)
+MIN_PRINTABLE_CHAR_RATIO = 0.85  # 85% of input must be printable (rejects binary blobs)
 MAX_COMMENT_RATIO = 0.50  # >50% comment lines = probably not real code
 MIN_CODE_LINES = 1  # Minimum non-empty lines required
 

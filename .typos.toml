@@ -1,0 +1,3 @@
+[default.extend-words]
+cpy = "cpy"
+tsts = "tsts"

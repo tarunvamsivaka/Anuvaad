@@ -115,33 +115,47 @@ async def get_completion(
     if user_llm_key and user_llm_key.strip():
         k = user_llm_key.strip()
         if k.startswith("gsk_"):
-            candidates.append({
-                "client": AsyncOpenAI(api_key=k, base_url="https://api.groq.com/openai/v1"),
-                "model": "llama-3.3-70b-versatile",
-                "name": "BYOK Groq Llama 3.3",
-            })
-            candidates.append({
-                "client": AsyncOpenAI(api_key=k, base_url="https://api.groq.com/openai/v1"),
-                "model": "llama-3.1-8b-instant",
-                "name": "BYOK Groq Llama 3.1 8B",
-            })
+            candidates.append(
+                {
+                    "client": AsyncOpenAI(api_key=k, base_url="https://api.groq.com/openai/v1"),
+                    "model": "llama-3.3-70b-versatile",
+                    "name": "BYOK Groq Llama 3.3",
+                }
+            )
+            candidates.append(
+                {
+                    "client": AsyncOpenAI(api_key=k, base_url="https://api.groq.com/openai/v1"),
+                    "model": "llama-3.1-8b-instant",
+                    "name": "BYOK Groq Llama 3.1 8B",
+                }
+            )
         elif k.startswith("sk-") and not k.startswith("AIzaSy"):
-            candidates.append({
-                "client": AsyncOpenAI(api_key=k, base_url="https://api.openai.com/v1"),
-                "model": "gpt-4o-mini",
-                "name": "BYOK OpenAI",
-            })
+            candidates.append(
+                {
+                    "client": AsyncOpenAI(api_key=k, base_url="https://api.openai.com/v1"),
+                    "model": "gpt-4o-mini",
+                    "name": "BYOK OpenAI",
+                }
+            )
         else:
-            candidates.append({
-                "client": AsyncOpenAI(api_key=k, base_url="https://generativelanguage.googleapis.com/v1beta/openai/"),
-                "model": "gemini-2.0-flash",
-                "name": "BYOK Gemini 2.0 Flash",
-            })
-            candidates.append({
-                "client": AsyncOpenAI(api_key=k, base_url="https://generativelanguage.googleapis.com/v1beta/openai/"),
-                "model": "gemini-1.5-flash",
-                "name": "BYOK Gemini 1.5 Flash",
-            })
+            candidates.append(
+                {
+                    "client": AsyncOpenAI(
+                        api_key=k, base_url="https://generativelanguage.googleapis.com/v1beta/openai/"
+                    ),
+                    "model": "gemini-2.0-flash",
+                    "name": "BYOK Gemini 2.0 Flash",
+                }
+            )
+            candidates.append(
+                {
+                    "client": AsyncOpenAI(
+                        api_key=k, base_url="https://generativelanguage.googleapis.com/v1beta/openai/"
+                    ),
+                    "model": "gemini-1.5-flash",
+                    "name": "BYOK Gemini 1.5 Flash",
+                }
+            )
 
     # 2. Groq Primary & Fallback (Standard Free Tier)
     groq_api_key = os.getenv("GROQ_API_KEY")
@@ -149,68 +163,86 @@ async def get_completion(
         await _gw("check_and_track_groq_limits", check_and_track_groq_limits)(prompt, expected_output_tokens=max_tokens)
         groq_client = _gw("_get_groq_client", _get_groq_client)()
         if use_r1:
-            candidates.append({
-                "client": groq_client,
-                "model": "deepseek-r1-distill-llama-70b",
-                "name": "Groq DeepSeek R1",
-            })
-            candidates.append({
-                "client": groq_client,
-                "model": "llama-3.3-70b-versatile",
-                "name": "Groq Llama 3.3 (fallback)",
-            })
+            candidates.append(
+                {
+                    "client": groq_client,
+                    "model": "deepseek-r1-distill-llama-70b",
+                    "name": "Groq DeepSeek R1",
+                }
+            )
+            candidates.append(
+                {
+                    "client": groq_client,
+                    "model": "llama-3.3-70b-versatile",
+                    "name": "Groq Llama 3.3 (fallback)",
+                }
+            )
         else:
-            candidates.append({
-                "client": groq_client,
-                "model": "llama-3.3-70b-versatile",
-                "name": "Groq Llama 3.3",
-            })
-            candidates.append({
-                "client": groq_client,
-                "model": "llama-3.1-8b-instant",
-                "name": "Groq Llama 3.1 8B (fallback)",
-            })
+            candidates.append(
+                {
+                    "client": groq_client,
+                    "model": "llama-3.3-70b-versatile",
+                    "name": "Groq Llama 3.3",
+                }
+            )
+            candidates.append(
+                {
+                    "client": groq_client,
+                    "model": "llama-3.1-8b-instant",
+                    "name": "Groq Llama 3.1 8B (fallback)",
+                }
+            )
 
     # 3. Gemini Fallback
     gemini_client = _gw("_get_gemini_client", _get_gemini_client)()
     if gemini_client:
-        candidates.append({
-            "client": gemini_client,
-            "model": "gemini-2.0-flash",
-            "name": "Google Gemini 2.0 Flash",
-        })
-        candidates.append({
-            "client": gemini_client,
-            "model": "gemini-1.5-flash",
-            "name": "Google Gemini 1.5 Flash",
-        })
+        candidates.append(
+            {
+                "client": gemini_client,
+                "model": "gemini-2.0-flash",
+                "name": "Google Gemini 2.0 Flash",
+            }
+        )
+        candidates.append(
+            {
+                "client": gemini_client,
+                "model": "gemini-1.5-flash",
+                "name": "Google Gemini 1.5 Flash",
+            }
+        )
 
     # 4. Cerebras Fallback
     cerebras_client = _gw("_get_cerebras_client", _get_cerebras_client)()
     if cerebras_client:
-        candidates.append({
-            "client": cerebras_client,
-            "model": "llama3.3-70b",
-            "name": "Cerebras Llama 3.3 70B",
-        })
+        candidates.append(
+            {
+                "client": cerebras_client,
+                "model": "llama3.3-70b",
+                "name": "Cerebras Llama 3.3 70B",
+            }
+        )
 
     # 5. DeepSeek Fallback
     deepseek_client = _gw("_get_deepseek_client", _get_deepseek_client)()
     if deepseek_client:
-        candidates.append({
-            "client": deepseek_client,
-            "model": "deepseek-reasoner" if use_r1 else "deepseek-chat",
-            "name": "DeepSeek API",
-        })
+        candidates.append(
+            {
+                "client": deepseek_client,
+                "model": "deepseek-reasoner" if use_r1 else "deepseek-chat",
+                "name": "DeepSeek API",
+            }
+        )
 
     # 6. OpenRouter Fallback
     openrouter_client = _gw("_get_openrouter_client", _get_openrouter_client)()
     if openrouter_client:
-        candidates.append({
-            "client": openrouter_client,
-            "model": "meta-llama/llama-3.3-70b-instruct",
-            "name": "OpenRouter",
-        })
+        candidates.append(
+            {
+                "client": openrouter_client,
+                "model": "meta-llama/llama-3.3-70b-instruct",
+                "name": "OpenRouter",
+            }
+        )
 
     if not candidates:
         raise HTTPException(status_code=500, detail="No LLM providers configured.")
@@ -234,7 +266,7 @@ async def get_completion(
             with (
                 sentry_sdk.start_span(
                     op="llm.completion",
-                    name=f"LLM: {cand['name']}",
+                    description=f"LLM: {cand['name']}",
                 )
                 if _SENTRY_AVAILABLE
                 else _nullctx()

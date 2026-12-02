@@ -10,7 +10,7 @@ httpx==0.28.1
 
 upstash-redis==1.7.0
 redis>=8.0.1
-sentry-sdk[fastapi]
+sentry-sdk[fastapi]>=2.0.0,<3.0.0
 python-multipart>=0.0.9
 resend>=2.33.0
 supabase>=2.4.0

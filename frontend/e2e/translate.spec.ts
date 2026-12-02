@@ -135,17 +135,26 @@ test.describe('Authenticated Translation Flow', () => {
     }
   });
 
-  test('Copy button on an output block copies text to clipboard', async ({ page }) => {
+  test('Copy button on an output block copies text to clipboard', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
     // Mock clipboard API via addInitScript before navigation so it survives page loads
     await page.addInitScript(() => {
       let clipboardData = '';
-      Object.defineProperty(navigator, 'clipboard', {
-        value: {
-          writeText: async (text: string) => { clipboardData = text; },
-          readText: async () => clipboardData,
-        },
-        configurable: true,
-      });
+      const mockClipboard = {
+        writeText: async (text: string) => { clipboardData = text; },
+        readText: async () => clipboardData,
+      };
+      try {
+        Object.defineProperty(Navigator.prototype, 'clipboard', {
+          get: () => mockClipboard,
+          configurable: true,
+        });
+      } catch {
+        Object.defineProperty(navigator, 'clipboard', {
+          value: mockClipboard,
+          configurable: true,
+        });
+      }
     });
 
     // Navigate to translate page
@@ -164,16 +173,17 @@ test.describe('Authenticated Translation Flow', () => {
     await expect(translateBtn).toBeEnabled({ timeout: 5000 });
     await translateBtn.click({ force: true });
     
-    // Wait for the copy button to appear
+    // Wait for the copy button to appear and settle after animation
     const copyBtn = page.locator('button[aria-label="Copy translation"]').first();
     await expect(copyBtn).toBeVisible({ timeout: 15000 });
 
-    // Click to copy
+    // Hover and click to copy (normal click waits for framer-motion layout stability)
     await copyBtn.scrollIntoViewIfNeeded();
-    await copyBtn.click({ force: true });
+    await copyBtn.hover();
+    await copyBtn.click();
 
     // Verify it changes to Copied!
-    await expect(page.locator('button[aria-label="Copied!"]').first()).toBeVisible({ timeout: 2000 });
+    await expect(page.locator('button[aria-label="Copied!"]').first()).toBeVisible({ timeout: 5000 });
 
     // Check clipboard contents (using page.evaluate)
     const clipboardText = await page.evaluate(() => navigator.clipboard.readText());

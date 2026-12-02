@@ -53,6 +53,17 @@ class LRUCache:
         if len(self.cache) > self.max_size:
             self.cache.popitem(last=False)
 
+    def set_nx(self, key: str, value: any, ttl: int = None) -> bool:
+        """Atomically set key to value with optional TTL only if key does not exist or has expired."""
+        if key in self.cache:
+            _val, expires_at = self.cache[key]
+            if expires_at is not None and time.monotonic() > expires_at:
+                del self.cache[key]
+            else:
+                return False
+        self.set(key, value, ttl)
+        return True
+
     def stats(self):
         total = self.hits + self.misses
         hit_rate = (self.hits / total) if total > 0 else 0.0
@@ -114,6 +125,17 @@ class TTLCache:
         while len(self._data) > self.maxsize:
             self._data.popitem(last=False)
 
+    def set_nx(self, key: str, value: any, ttl: float = None) -> bool:
+        """Set key to value with optional TTL only if key does not exist or has expired."""
+        if key in self._data:
+            _val, expires_at = self._data[key]
+            if time.monotonic() > expires_at:
+                del self._data[key]
+            else:
+                return False
+        self.set(key, value, ttl)
+        return True
+
     def delete(self, key: str):
         if key in self._data:
             del self._data[key]
@@ -138,6 +160,14 @@ class RedisCache:
         # Priority 1: Standard Redis via REDIS_URL
         redis_url = os.environ.get("REDIS_URL")
         if redis_url:
+            _parsed_initial = urlparse(redis_url)
+            if (
+                _parsed_initial.hostname
+                and (_parsed_initial.hostname == "upstash.io" or _parsed_initial.hostname.endswith(".upstash.io"))
+                and _parsed_initial.scheme == "redis"
+            ):
+                redis_url = "rediss://" + redis_url[len("redis://") :]
+
             try:
                 import redis.asyncio as aioredis
 
@@ -158,9 +188,11 @@ class RedisCache:
                 self.client = aioredis.from_url(
                     redis_url,
                     decode_responses=True,
-                    socket_timeout=0.5,
-                    socket_connect_timeout=0.5,
-                    retry_on_timeout=False,
+                    socket_timeout=1.0,
+                    socket_connect_timeout=1.0,
+                    retry_on_timeout=True,
+                    health_check_interval=10,
+                    socket_keepalive=True,
                 )
                 self._backend = "redis"
             except Exception as e:
@@ -244,6 +276,24 @@ class RedisCache:
             except Exception as e:
                 logger.error(f"Redis put error: {e}")
         self.fallback.set(key, value, ttl)
+
+    async def set_nx(self, key: str, value: any, ttl: int = 86400) -> bool:
+        """Atomically set key to value with TTL only if key does not exist (SET NX EX)."""
+        if self.client:
+            try:
+                val_str = json.dumps(value) if not isinstance(value, str) else value
+                res = await self.client.set(key, val_str, ex=ttl, nx=True)
+                if res in (True, "OK", 1):
+                    self.fallback.set_nx(key, value, ttl)
+                    self.l1.set_nx(key, value, min(float(ttl), 600.0))
+                    return True
+                return False
+            except Exception as e:
+                logger.error(f"Redis set_nx error: {e}")
+        res = self.fallback.set_nx(key, value, ttl)
+        if res:
+            self.l1.set_nx(key, value, min(float(ttl), 600.0))
+        return res
 
     async def delete(self, key: str):
         self.l1.delete(key)
@@ -428,7 +478,25 @@ class CacheProxy:
     def __getattr__(self, name):
         global cache_override
         if cache_override is not None:
-            return getattr(cache_override, name)
+            if hasattr(cache_override, name):
+                return getattr(cache_override, name)
+            if name == "set_nx":
+                if hasattr(cache_override, "_store"):
+
+                    async def _override_set_nx(key: str, value: any, ttl: int = 86400) -> bool:
+                        if key in cache_override._store:
+                            return False
+                        await cache_override.put(key, value, ttl)
+                        return True
+
+                    return _override_set_nx
+                if hasattr(cache_override, "fallback"):
+
+                    async def _override_set_nx(key: str, value: any, ttl: int = 86400) -> bool:
+                        return cache_override.fallback.set_nx(key, value, ttl)
+
+                    return _override_set_nx
+            return getattr(self._target, name)
         return getattr(self._target, name)
 
 

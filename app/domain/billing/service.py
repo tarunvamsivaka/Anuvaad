@@ -17,8 +17,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from sqlalchemy.exc import IntegrityError
+
+from app.core.cache import cache
 from app.core.config import logger
+from app.core.database_session import AsyncSessionLocal
+from app.models.db_models import PaymentTransaction
 from app.repositories import subscription as subscription_repo
+
+
+class PaymentAlreadyProcessedError(Exception):
+    """Raised when a payment has already been verified or recorded (replay attempt)."""
 
 
 @dataclass
@@ -106,10 +115,24 @@ class BillingService:
     ) -> PaymentResult:
         """Verify a Razorpay one-time credit purchase and top up the user's balance.
 
-        Raises ValueError on signature failure.
-        Returns PaymentResult on success.
+        Prevents HMAC signature replay attacks via:
+        1. Atomic Redis/cache idempotency lock (set_nx)
+        2. HMAC signature verification
+        3. Database transaction log with unique event_id
+
+        Raises:
+            PaymentAlreadyProcessedError: If payment has already been verified or recorded.
+            ValueError: On invalid signature.
+            RuntimeError: On failure to persist credits.
         """
-        # 1. Verify HMAC signature
+        # 1. Cache-level replay check
+        lock_key = f"payment:verified:{razorpay_payment_id}"
+        is_new = await cache.set_nx(lock_key, "1", ttl=86400)
+        if not is_new:
+            logger.warning(f"BillingService: replay attempt blocked by cache for payment {razorpay_payment_id}")
+            raise PaymentAlreadyProcessedError("Payment already processed")
+
+        # 2. Verify HMAC signature
         try:
             self._client.utility.verify_payment_signature(
                 {
@@ -119,10 +142,39 @@ class BillingService:
                 }
             )
         except Exception as e:
+            await cache.delete(lock_key)
             logger.warning(f"BillingService: credit signature failed for {user_email}: {e}")
             raise ValueError("Payment verification failed: invalid signature")
 
-        # 2. Atomically add credits
+        # 3. DB-level idempotency record in payment_transactions (unique constraint on event_id)
+        try:
+            async with AsyncSessionLocal() as session:
+                tx = PaymentTransaction(
+                    event_id=razorpay_payment_id,
+                    payload={
+                        "user_email": user_email,
+                        "order_id": razorpay_order_id,
+                        "payment_id": razorpay_payment_id,
+                        "credit_amount": credit_amount,
+                        "provider": "razorpay",
+                    },
+                    status="completed",
+                )
+                session.add(tx)
+                await session.commit()
+        except IntegrityError:
+            logger.warning(f"BillingService: replay attempt blocked by DB for payment {razorpay_payment_id}")
+            raise PaymentAlreadyProcessedError("Payment already processed")
+        except Exception as db_err:
+            if (
+                "unique" in str(db_err).lower()
+                or "integrity" in str(db_err).lower()
+                or "duplicate" in str(db_err).lower()
+            ):
+                raise PaymentAlreadyProcessedError("Payment already processed")
+            logger.error(f"BillingService: failed to record payment transaction in DB: {db_err}")
+
+        # 4. Atomically add credits
         ok = await subscription_repo.add_credits(user_email, credit_amount)
         if not ok:
             raise RuntimeError(f"Failed to add credits for {user_email}")
@@ -139,4 +191,4 @@ class BillingService:
         return await subscription_repo.get_credits(user_email)
 
 
-__all__ = ["BillingService", "PaymentResult"]
+__all__ = ["BillingService", "PaymentAlreadyProcessedError", "PaymentResult"]

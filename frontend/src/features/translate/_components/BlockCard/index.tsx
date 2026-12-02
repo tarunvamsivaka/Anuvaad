@@ -46,14 +46,22 @@ export const BlockCard = memo(function BlockCard({
 
   const copyCode = useCallback(() => {
     if (!block?.code_snippet) return;
-    navigator.clipboard.writeText(block.code_snippet);
+    try {
+      void navigator.clipboard?.writeText(block.code_snippet);
+    } catch {
+      // Clipboard API may be unavailable in restricted contexts
+    }
     setCopiedCode(true);
     setTimeout(() => setCopiedCode(false), 2000);
   }, [block?.code_snippet]);
 
   const copyText = useCallback(() => {
     if (!block?.english_translation) return;
-    navigator.clipboard.writeText(block.english_translation);
+    try {
+      void navigator.clipboard?.writeText(block.english_translation);
+    } catch {
+      // Clipboard API may be unavailable in restricted contexts
+    }
     setCopiedText(true);
     setTimeout(() => setCopiedText(false), 2000);
   }, [block?.english_translation]);
@@ -183,7 +191,7 @@ export const BlockCard = memo(function BlockCard({
                         {block.english_translation}
                       </TypographyProse>
                     </div>
-                    <div className="absolute right-4 top-4 flex gap-1.5 z-10 opacity-0 group-hover:opacity-100 transition-all">
+                    <div className="absolute right-4 top-4 flex gap-1.5 z-10 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-all">
                       <Button 
                         variant="outline" 
                         size="icon" 
