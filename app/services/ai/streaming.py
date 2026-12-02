@@ -133,7 +133,9 @@ def _build_byok_providers(user_llm_key: str, requested_model: str | None = None)
         providers.append((client, "llama-3.3-70b-versatile", "BYOK Groq Llama 3.3"))
         providers.append((client, "llama-3.1-8b-instant", "BYOK Groq Llama 3.1 8B"))
     elif k.startswith("sk-") and not k.startswith("AIzaSy"):
-        base = "https://api.deepseek.com" if "deepseek" in (requested_model or "").lower() else "https://api.openai.com/v1"
+        base = (
+            "https://api.deepseek.com" if "deepseek" in (requested_model or "").lower() else "https://api.openai.com/v1"
+        )
         model = "deepseek-chat" if "deepseek" in (requested_model or "").lower() else "gpt-4o-mini"
         client = AsyncOpenAI(api_key=k, base_url=base)
         providers.append((client, model, "BYOK OpenAI/DeepSeek"))

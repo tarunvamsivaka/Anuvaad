@@ -18,7 +18,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.auth import get_user_email
-from app.domain.billing.service import BillingService, PaymentResult
+from app.domain.billing.service import BillingService, PaymentAlreadyProcessedError, PaymentResult
 from app.main import app
 
 # ── 1. Free-Beta Billing Bypass & Dormancy Tests ──
@@ -251,6 +251,99 @@ async def test_billing_service_verify_subscription():
             },
         )
         mock_cache_del.assert_awaited_once_with("user_pro_status:pro@example.com")
+
+
+def test_razorpay_verify_credit_payment_replay_attack_rejected(client: TestClient):
+    """POST /api/v1/billing/verify-payment rejects replay attempts with 409 Conflict."""
+    fake_rzp = MagicMock()
+    fake_rzp.utility.verify_payment_signature.return_value = True
+    service = BillingService(fake_rzp)
+
+    app.dependency_overrides[get_user_email] = lambda: "credit_buyer@example.com"
+    try:
+        with (
+            patch.dict(os.environ, {"ENABLE_BILLING": "true"}),
+            patch("app.routers.billing._billing_service", service),
+            patch("app.repositories.subscription.add_credits", new_callable=AsyncMock) as mock_add_credits,
+        ):
+            mock_add_credits.return_value = True
+
+            payload = {
+                "razorpay_order_id": "order_credit_replay_100",
+                "razorpay_payment_id": "pay_credit_replay_100",
+                "razorpay_signature": "sig_valid_credit_100",
+                "payment_type": "credits",
+            }
+
+            resp1 = client.post(
+                "/api/v1/billing/verify-payment",
+                json=payload,
+                headers={"Authorization": "Bearer test-token"},
+            )
+            assert resp1.status_code == 200
+            assert resp1.json() == {"status": "success", "credits_added": 100}
+            assert mock_add_credits.await_count == 1
+
+            resp2 = client.post(
+                "/api/v1/billing/verify-payment",
+                json=payload,
+                headers={"Authorization": "Bearer test-token"},
+            )
+            assert resp2.status_code == 409
+            assert resp2.json()["detail"] == "Payment already processed"
+            assert mock_add_credits.await_count == 1
+    finally:
+        app.dependency_overrides.pop(get_user_email, None)
+
+
+@pytest.mark.asyncio
+async def test_billing_service_verify_credit_payment_replay_unit():
+    """Unit test: BillingService raises PaymentAlreadyProcessedError on duplicate payment_id."""
+    mock_client = MagicMock()
+    mock_client.utility.verify_payment_signature.return_value = True
+    service = BillingService(mock_client)
+
+    with patch("app.repositories.subscription.add_credits", new_callable=AsyncMock) as mock_add_credits:
+        mock_add_credits.return_value = True
+
+        result = await service.verify_credit_payment(
+            user_email="buyer@example.com",
+            razorpay_order_id="order_direct_unit_1",
+            razorpay_payment_id="pay_direct_unit_1",
+            razorpay_signature="sig_direct_unit_1",
+            credit_amount=100,
+        )
+        assert result.success is True
+        assert result.credits_added == 100
+
+        with pytest.raises(PaymentAlreadyProcessedError, match="Payment already processed"):
+            await service.verify_credit_payment(
+                user_email="buyer@example.com",
+                razorpay_order_id="order_direct_unit_1",
+                razorpay_payment_id="pay_direct_unit_1",
+                razorpay_signature="sig_direct_unit_1",
+                credit_amount=100,
+            )
+
+
+@pytest.mark.asyncio
+async def test_billing_service_verify_credit_payment_invalid_signature_releases_lock():
+    """Unit test: Failed signature verification deletes cache lock so user can retry."""
+    from app.core.cache import cache
+
+    mock_client = MagicMock()
+    mock_client.utility.verify_payment_signature.side_effect = Exception("Signature mismatch")
+    service = BillingService(mock_client)
+
+    with pytest.raises(ValueError, match="invalid signature"):
+        await service.verify_credit_payment(
+            user_email="buyer@example.com",
+            razorpay_order_id="order_fail_1",
+            razorpay_payment_id="pay_fail_lock_release_1",
+            razorpay_signature="sig_bad_1",
+        )
+
+    assert await cache.set_nx("payment:verified:pay_fail_lock_release_1", "1", ttl=86400) is True
 
 
 # ── 5. Stripe Fallback Endpoints (Phase 2A compatibility) ──

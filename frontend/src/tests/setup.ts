@@ -93,3 +93,45 @@ if (typeof window !== "undefined") {
   }
 }
 
+// Ensure working Storage polyfill in Node 25+ / jsdom when --localstorage-file is absent
+function createMemoryStorage(): Storage {
+  let store: Record<string, string> = {};
+  return {
+    get length() {
+      return Object.keys(store).length;
+    },
+    clear() {
+      store = {};
+    },
+    getItem(key: string) {
+      return Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null;
+    },
+    key(index: number) {
+      return Object.keys(store)[index] ?? null;
+    },
+    removeItem(key: string) {
+      delete store[key];
+    },
+    setItem(key: string, value: string) {
+      store[key] = String(value);
+    },
+  };
+}
+
+if (typeof globalThis !== "undefined") {
+  if (typeof globalThis.localStorage?.getItem !== "function") {
+    const ls = createMemoryStorage();
+    Object.defineProperty(globalThis, "localStorage", { value: ls, configurable: true, writable: true });
+    if (typeof window !== "undefined") {
+      Object.defineProperty(window, "localStorage", { value: ls, configurable: true, writable: true });
+    }
+  }
+  if (typeof globalThis.sessionStorage?.getItem !== "function") {
+    const ss = createMemoryStorage();
+    Object.defineProperty(globalThis, "sessionStorage", { value: ss, configurable: true, writable: true });
+    if (typeof window !== "undefined") {
+      Object.defineProperty(window, "sessionStorage", { value: ss, configurable: true, writable: true });
+    }
+  }
+}
+

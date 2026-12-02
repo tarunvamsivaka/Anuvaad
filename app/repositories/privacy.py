@@ -13,18 +13,23 @@ from app.models.db_models import UserSubscription
 
 
 async def get_preferences(email: str) -> dict[str, bool]:
+    """Retrieve privacy preferences for a given user email."""
     async with AsyncSessionLocal() as session:
-        row = (
-            (await session.execute(select(UserSubscription).where(UserSubscription.user_email == email)))
-            .scalars()
-            .first()
-        )
-        if row is None:
+        try:
+            row = (
+                (await session.execute(select(UserSubscription).where(UserSubscription.user_email == email)))
+                .scalars()
+                .first()
+            )
+            if row is None:
+                return {"cloud_processing": False, "code_history": False}
+            return {
+                "cloud_processing": bool(getattr(row, "cloud_processing_consent_at", None)),
+                "code_history": bool(getattr(row, "code_history_opt_in", False)),
+            }
+        except Exception as exc:
+            logger.warning("Failed to fetch privacy preferences for %s: %s", email, exc)
             return {"cloud_processing": False, "code_history": False}
-        return {
-            "cloud_processing": bool(row.cloud_processing_consent_at),
-            "code_history": bool(row.code_history_opt_in),
-        }
 
 
 async def set_preferences(email: str, *, cloud_processing: bool, code_history: bool) -> dict[str, bool]:

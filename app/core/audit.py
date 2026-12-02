@@ -20,6 +20,7 @@ from datetime import UTC, datetime
 from app.core.config import AUDIT_HMAC_KEY
 
 AUDIT_DIGEST_HEADER = "X-Anuvaad-Audit-Digest"
+AUDIT_TIMESTAMP_HEADER = "X-Anuvaad-Audit-Timestamp"
 PRIVACY_HEADER = "X-Anuvaad-Privacy"
 PRIVACY_MODE_HEADER = "X-Anuvaad-Privacy-Mode"
 EPHEMERAL_VALUE = "ephemeral; application-history-and-cache-skipped"

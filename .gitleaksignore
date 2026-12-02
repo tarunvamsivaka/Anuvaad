@@ -1,0 +1,23 @@
+# Historical / synthetic test-fixture Gitleaks fingerprints verified non-sensitive.
+# Each entry is pinned to a specific historical commit SHA + file + line; new commits are always scanned.
+
+# UI localStorage key name (not a secret)
+92c18f191981b710445e1d139f9666c5e1c876c7:frontend/src/components/landing/wispr/NavAnnouncementPill.tsx:generic-api-key:8
+
+# Synthetic test fixtures in historical test commits
+633325b1dc063455149b4274339cb3355eb111d0:tests/test_phase1_celery_decommissioning.py:generic-api-key:88
+390676b6c9f53f38d2e57810e393b26424d735e3:tests/test_phase1_celery_decommissioning.py:generic-api-key:72
+390676b6c9f53f38d2e57810e393b26424d735e3:tests/test_phase1_celery_decommissioning.py:generic-api-key:89
+390676b6c9f53f38d2e57810e393b26424d735e3:tests/test_phase1_celery_decommissioning.py:generic-api-key:92
+bc4bc0aba8a986353aa03a72469c9a8bcee56422:tests/test_e2e_4tiers.py:generic-api-key:582
+
+# Historical CI / Alembic / Audit report placeholder strings (already removed from HEAD)
+dbc12742043c8a3cc8881b7256d048a87dfa19dc:.github/workflows/ci.yml:generic-api-key:118
+d6d58311355f044564305082f34e71c73d66cb01:COMPREHENSIVE_AUDIT_REPORT.md:generic-api-key:773
+3caa631054d943517db9e1a756b713fecacb50c9:.github/workflows/ci.yml:generic-api-key:103
+3caa631054d943517db9e1a756b713fecacb50c9:alembic/versions/001_encrypt_github_tokens.py:generic-api-key:42
+3caa631054d943517db9e1a756b713fecacb50c9:alembic/versions/001_encrypt_github_tokens.py:generic-api-key:84
+
+# Historical public Supabase anon keys (removed from source; public client-side keys by design)
+de6860cd2d160d1589a29abc9688fd8f0654171a:frontend/src/lib/supabase.ts:jwt:6
+eb5822d0f6007edb5c419ab1df9d48ad1eb360f7:js/auth.js:jwt:36

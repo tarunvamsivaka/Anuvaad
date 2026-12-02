@@ -40,7 +40,7 @@ from app.core.config import (
 from app.core.database_session import AsyncSessionLocal
 from app.core.quota import get_active_protection_mode, get_today_usage_count
 from app.core.rate_limit import rate_limiter
-from app.domain.billing.service import BillingService
+from app.domain.billing.service import BillingService, PaymentAlreadyProcessedError
 from app.domain.quota.policy import compute_quota_policy
 from app.models.db_models import PaymentTransaction
 from app.models.schemas import CheckoutPayload, VerifyPaymentPayload
@@ -268,6 +268,9 @@ async def verify_payment(
         )
         return {"status": "success", "credits_added": result.credits_added}
 
+    except PaymentAlreadyProcessedError as e:
+        logger.warning(f"Payment already processed for {user_email}: {e}")
+        raise HTTPException(status_code=409, detail="Payment already processed")
     except (ValueError, RuntimeError) as e:
         logger.error(f"Payment verification failed for {user_email}: {e}")
         raise HTTPException(status_code=400, detail="Payment verification failed. Please contact support.")

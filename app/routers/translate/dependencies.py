@@ -20,6 +20,7 @@ import unicodedata
 from fastapi import HTTPException
 
 from app.core.config import logger
+from app.core.constants import MIN_PRINTABLE_CHAR_RATIO
 
 # ---------------------------------------------------------------------------
 # Prompt injection patterns
@@ -168,8 +169,14 @@ def validate_code_input(raw_code: str):
     if len(raw_code) == 0:
         return
 
+    if "\x00" in raw_code:
+        raise HTTPException(
+            status_code=422,
+            detail="Binary or non-text content rejected. Input contains too many non-printable characters.",
+        )
+
     printable_count = sum(1 for c in raw_code if c.isprintable() or c.isspace())
-    if (printable_count / len(raw_code)) < 0.1:
+    if (printable_count / len(raw_code)) < MIN_PRINTABLE_CHAR_RATIO:
         raise HTTPException(
             status_code=422,
             detail="Input contains too many non-printable characters. Binary uploads are not supported.",

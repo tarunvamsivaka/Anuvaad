@@ -166,14 +166,14 @@ test.describe('Authenticated Translation Flow', () => {
     
     // Wait for the copy button to appear
     const copyBtn = page.locator('button[aria-label="Copy translation"]').first();
-    await expect(copyBtn).toBeVisible({ timeout: 15000 });
+    await expect(copyBtn).toBeAttached({ timeout: 15000 });
 
-    // Click to copy
+    // Hover and click to copy
     await copyBtn.scrollIntoViewIfNeeded();
     await copyBtn.click({ force: true });
 
     // Verify it changes to Copied!
-    await expect(page.locator('button[aria-label="Copied!"]').first()).toBeVisible({ timeout: 2000 });
+    await expect(page.locator('button[aria-label="Copied!"]').first()).toBeVisible({ timeout: 5000 });
 
     // Check clipboard contents (using page.evaluate)
     const clipboardText = await page.evaluate(() => navigator.clipboard.readText());

@@ -60,7 +60,8 @@
     "typescript": "^5.5.3"
   },
   "overrides": {
-    "handlebars": "^4.7.10"
+    "handlebars": "^4.7.10",
+    "minimatch": "^11.0.8"
   },
   "jest": {
     "preset": "ts-jest",

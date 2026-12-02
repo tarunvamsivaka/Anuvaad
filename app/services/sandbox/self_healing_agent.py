@@ -68,7 +68,7 @@ class SelfHealingAgent:
             logger.info(f"Self-healing: validation failure on attempt {attempt}: {err_desc}")
 
             # If no AI service provided or out of retries, break
-            if attempt > self.max_retries or ai_service is None:
+            if attempt > self.max_retries:
                 break
 
             # Attempt self-healing repair prompt
@@ -81,11 +81,25 @@ class SelfHealingAgent:
             )
 
             try:
-                # Use ai_service to generate repaired code
-                if hasattr(ai_service, "complete"):
-                    repaired = await ai_service.complete(heal_prompt)
-                    if repaired and isinstance(repaired, str) and len(repaired.strip()) > 0:
-                        current_code = self._clean_code_fence(repaired)
+                if ai_service is not None and hasattr(ai_service, "complete"):
+                    repaired_raw = await ai_service.complete(heal_prompt)
+                    repaired_text = repaired_raw if isinstance(repaired_raw, str) else str(repaired_raw)
+                else:
+                    from app.services.ai import get_completion as _ai_get_completion
+
+                    repaired_text, _provider = await _ai_get_completion(
+                        prompt=heal_prompt,
+                        system_instruction=(
+                            "You are a precision compiler repair engineer. "
+                            "Return ONLY the fixed code without markdown fences or prose."
+                        ),
+                        mode="self_heal",
+                        response_format="text",
+                        max_tokens=2000,
+                        ephemeral=True,
+                    )
+                if repaired_text and len(repaired_text.strip()) > 0:
+                    current_code = self._clean_code_fence(repaired_text)
             except Exception as e:
                 logger.warning(f"Self-healing AI call failed: {e}")
                 break

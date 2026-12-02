@@ -2,9 +2,8 @@
 
 Sprint 1 — Semantic Verification Harness.
 
-This module provides AST-anchored code analysis for Python, Go, TypeScript,
-JavaScript, Rust, Java, Ruby, PHP, C#, Kotlin, Swift, Scala, Lua, C, C++, and SQL
-using Tree-sitter, enabling the LLM translation pipeline to:
+This module provides AST-anchored code analysis using Tree-sitter, enabling
+the LLM translation pipeline to:
 
 1. Extract function/method signatures, class names, and module imports
    before sending code to the LLM — these are used to build a
@@ -17,13 +16,14 @@ using Tree-sitter, enabling the LLM translation pipeline to:
 
 Architecture decision: Tree-sitter is used SOLELY for boundary extraction
 and symbol harvesting — NOT for full AST-to-AST deterministic transpilation.
-Full AST transpilation across 35+ language pairs requires a production
-compiler infrastructure that is out of scope for Phase 1.
 
-Supported languages: Python, Go, TypeScript, JavaScript, Rust, Java,
-Ruby, PHP, C#, Kotlin, Swift, Scala, Lua, C, C++, SQL.
-Unsupported languages fall back gracefully (returning empty symbol sets),
-never raising exceptions that would block the translation path.
+Languages with full Symbol Extraction:
+- Python, Go, TypeScript, JavaScript, Rust, Java, C#, Ruby, PHP.
+
+Languages with Parse-Only & Error Detection:
+- Kotlin, Swift, Scala, Lua, C, C++, SQL, and 370+ languages via
+  tree-sitter-language-pack. Unsupported languages fall back gracefully
+  (returning empty symbol sets), never raising exceptions.
 """
 
 from __future__ import annotations
@@ -545,6 +545,267 @@ def _extract_typescript(tree, source_bytes: bytes) -> tuple[list[FunctionSymbol]
     return functions, classes, imports
 
 
+def _extract_rust(tree, source_bytes: bytes) -> tuple[list[FunctionSymbol], list[ClassSymbol], list[str]]:
+    """Extract Rust functions, structs/enums/traits (as classes), and use declarations."""
+    functions: list[FunctionSymbol] = []
+    classes: list[ClassSymbol] = []
+    imports: list[str] = []
+
+    def walk(node):
+        if node.type == "function_item":
+            name_node = _child_by_type(node, "identifier")
+            name = _node_text(name_node, source_bytes) if name_node else "<anonymous>"
+            params = []
+            param_list = _child_by_type(node, "parameters")
+            if param_list:
+                for p in param_list.children:
+                    if p.type == "parameter":
+                        id_node = _child_by_type(p, "pattern") or _child_by_type(p, "identifier")
+                        if id_node:
+                            raw = _node_text(id_node, source_bytes).split(":")[0].strip()
+                            if raw not in ("&self", "self", "&mut self"):
+                                params.append(raw)
+            is_async = any(c.type == "async" for c in node.children)
+            functions.append(
+                FunctionSymbol(
+                    name=name,
+                    start_line=node.start_point[0] + 1,
+                    end_line=node.end_point[0] + 1,
+                    parameters=params,
+                    is_async=is_async,
+                )
+            )
+
+        elif node.type in ("struct_item", "enum_item", "trait_item", "impl_item"):
+            name_node = _child_by_type(node, "type_identifier")
+            if name_node:
+                cname = _node_text(name_node, source_bytes)
+                classes.append(
+                    ClassSymbol(
+                        name=cname,
+                        start_line=node.start_point[0] + 1,
+                        end_line=node.end_point[0] + 1,
+                    )
+                )
+
+        elif node.type == "use_declaration":
+            imports.append(_node_text(node, source_bytes).strip())
+
+        for child in node.children:
+            walk(child)
+
+    walk(tree.root_node)
+    return functions, classes, imports
+
+
+def _extract_java(tree, source_bytes: bytes) -> tuple[list[FunctionSymbol], list[ClassSymbol], list[str]]:
+    """Extract Java methods, classes/interfaces, and import declarations."""
+    functions: list[FunctionSymbol] = []
+    classes: list[ClassSymbol] = []
+    imports: list[str] = []
+
+    def walk(node, in_class: str | None = None):
+        if node.type in ("class_declaration", "interface_declaration", "enum_declaration"):
+            name_node = _child_by_type(node, "identifier")
+            cname = _node_text(name_node, source_bytes) if name_node else "<anonymous>"
+            classes.append(
+                ClassSymbol(
+                    name=cname,
+                    start_line=node.start_point[0] + 1,
+                    end_line=node.end_point[0] + 1,
+                )
+            )
+            for child in node.children:
+                walk(child, in_class=cname)
+            return
+
+        elif node.type in ("method_declaration", "constructor_declaration"):
+            name_node = _child_by_type(node, "identifier")
+            name = _node_text(name_node, source_bytes) if name_node else "<anonymous>"
+            params = []
+            param_list = _child_by_type(node, "formal_parameters")
+            if param_list:
+                for p in param_list.children:
+                    if p.type == "formal_parameter":
+                        id_node = _child_by_type(p, "identifier")
+                        if id_node:
+                            params.append(_node_text(id_node, source_bytes))
+            functions.append(
+                FunctionSymbol(
+                    name=name,
+                    start_line=node.start_point[0] + 1,
+                    end_line=node.end_point[0] + 1,
+                    parameters=params,
+                    is_method=in_class is not None,
+                )
+            )
+
+        elif node.type == "import_declaration":
+            imports.append(_node_text(node, source_bytes).strip())
+
+        for child in node.children:
+            walk(child, in_class)
+
+    walk(tree.root_node)
+    return functions, classes, imports
+
+
+def _extract_csharp(tree, source_bytes: bytes) -> tuple[list[FunctionSymbol], list[ClassSymbol], list[str]]:
+    """Extract C# methods, classes/structs/interfaces, and using directives."""
+    functions: list[FunctionSymbol] = []
+    classes: list[ClassSymbol] = []
+    imports: list[str] = []
+
+    def walk(node, in_class: str | None = None):
+        if node.type in ("class_declaration", "struct_declaration", "interface_declaration", "enum_declaration"):
+            name_node = _child_by_type(node, "identifier")
+            cname = _node_text(name_node, source_bytes) if name_node else "<anonymous>"
+            classes.append(
+                ClassSymbol(
+                    name=cname,
+                    start_line=node.start_point[0] + 1,
+                    end_line=node.end_point[0] + 1,
+                )
+            )
+            for child in node.children:
+                walk(child, in_class=cname)
+            return
+
+        elif node.type in ("method_declaration", "constructor_declaration"):
+            name_node = _child_by_type(node, "identifier")
+            name = _node_text(name_node, source_bytes) if name_node else "<anonymous>"
+            params = []
+            param_list = _child_by_type(node, "parameter_list")
+            if param_list:
+                for p in param_list.children:
+                    if p.type == "parameter":
+                        id_node = _child_by_type(p, "identifier")
+                        if id_node:
+                            params.append(_node_text(id_node, source_bytes))
+            functions.append(
+                FunctionSymbol(
+                    name=name,
+                    start_line=node.start_point[0] + 1,
+                    end_line=node.end_point[0] + 1,
+                    parameters=params,
+                    is_method=in_class is not None,
+                )
+            )
+
+        elif node.type == "using_directive":
+            imports.append(_node_text(node, source_bytes).strip())
+
+        for child in node.children:
+            walk(child, in_class)
+
+    walk(tree.root_node)
+    return functions, classes, imports
+
+
+def _extract_ruby(tree, source_bytes: bytes) -> tuple[list[FunctionSymbol], list[ClassSymbol], list[str]]:
+    """Extract Ruby methods, classes/modules, and require calls."""
+    functions: list[FunctionSymbol] = []
+    classes: list[ClassSymbol] = []
+    imports: list[str] = []
+
+    def walk(node, in_class: str | None = None):
+        if node.type in ("class", "module"):
+            name_node = _child_by_type(node, "constant") or _child_by_type(node, "identifier")
+            cname = _node_text(name_node, source_bytes) if name_node else "<anonymous>"
+            classes.append(
+                ClassSymbol(
+                    name=cname,
+                    start_line=node.start_point[0] + 1,
+                    end_line=node.end_point[0] + 1,
+                )
+            )
+            for child in node.children:
+                walk(child, in_class=cname)
+            return
+
+        elif node.type in ("method", "singleton_method"):
+            name_node = _child_by_type(node, "identifier")
+            name = _node_text(name_node, source_bytes) if name_node else "<anonymous>"
+            params = []
+            param_list = _child_by_type(node, "method_parameters")
+            if param_list:
+                for p in param_list.children:
+                    if p.type == "identifier":
+                        params.append(_node_text(p, source_bytes))
+            functions.append(
+                FunctionSymbol(
+                    name=name,
+                    start_line=node.start_point[0] + 1,
+                    end_line=node.end_point[0] + 1,
+                    parameters=params,
+                    is_method=in_class is not None,
+                )
+            )
+
+        elif node.type == "call" and node.children:
+            method_node = node.children[0] if node.children else None
+            if method_node and _node_text(method_node, source_bytes) in ("require", "require_relative"):
+                imports.append(_node_text(node, source_bytes).strip())
+
+        for child in node.children:
+            walk(child, in_class)
+
+    walk(tree.root_node)
+    return functions, classes, imports
+
+
+def _extract_php(tree, source_bytes: bytes) -> tuple[list[FunctionSymbol], list[ClassSymbol], list[str]]:
+    """Extract PHP functions/methods, classes/interfaces, and use declarations."""
+    functions: list[FunctionSymbol] = []
+    classes: list[ClassSymbol] = []
+    imports: list[str] = []
+
+    def walk(node, in_class: str | None = None):
+        if node.type in ("class_declaration", "interface_declaration", "trait_declaration"):
+            name_node = _child_by_type(node, "name")
+            cname = _node_text(name_node, source_bytes) if name_node else "<anonymous>"
+            classes.append(
+                ClassSymbol(
+                    name=cname,
+                    start_line=node.start_point[0] + 1,
+                    end_line=node.end_point[0] + 1,
+                )
+            )
+            for child in node.children:
+                walk(child, in_class=cname)
+            return
+
+        elif node.type in ("function_definition", "method_declaration"):
+            name_node = _child_by_type(node, "name")
+            name = _node_text(name_node, source_bytes) if name_node else "<anonymous>"
+            params = []
+            param_list = _child_by_type(node, "formal_parameters")
+            if param_list:
+                for p in param_list.children:
+                    if p.type == "simple_parameter":
+                        var_node = _child_by_type(p, "variable_name")
+                        if var_node:
+                            params.append(_node_text(var_node, source_bytes))
+            functions.append(
+                FunctionSymbol(
+                    name=name,
+                    start_line=node.start_point[0] + 1,
+                    end_line=node.end_point[0] + 1,
+                    parameters=params,
+                    is_method=in_class is not None,
+                )
+            )
+
+        elif node.type in ("namespace_use_declaration", "use_declaration"):
+            imports.append(_node_text(node, source_bytes).strip())
+
+        for child in node.children:
+            walk(child, in_class)
+
+    walk(tree.root_node)
+    return functions, classes, imports
+
+
 # ── Canonical language normalizer ─────────────────────────────────────────
 
 _LANGUAGE_ALIASES: dict[str, str] = {
@@ -667,14 +928,25 @@ def analyze(code: str, language: str) -> ASTAnalysis:
             error_count = 1
 
         # Dispatch to language-specific extractor
-        if norm_lang == "python":
-            functions, classes, imports = _extract_python(tree, source_bytes)
-        elif norm_lang == "go":
-            functions, classes, imports = _extract_go(tree, source_bytes)
-        elif norm_lang in ("typescript", "tsx", "javascript"):
-            functions, classes, imports = _extract_typescript(tree, source_bytes)
+        _EXTRACTORS = {
+            "python": _extract_python,
+            "go": _extract_go,
+            "typescript": _extract_typescript,
+            "tsx": _extract_typescript,
+            "javascript": _extract_typescript,
+            "rust": _extract_rust,
+            "java": _extract_java,
+            "csharp": _extract_csharp,
+            "c_sharp": _extract_csharp,
+            "ruby": _extract_ruby,
+            "php": _extract_php,
+        }
+        extractor = _EXTRACTORS.get(norm_lang)
+        if extractor:
+            functions, classes, imports = extractor(tree, source_bytes)
         else:
             functions, classes, imports = [], [], []
+            logger.debug("No symbol extractor for %r — AST parse-only (error detection active)", norm_lang)
 
         # Build the "symbol contract" — top-level exported names
         exported_names = [f.name for f in functions if not f.is_method] + [c.name for c in classes]

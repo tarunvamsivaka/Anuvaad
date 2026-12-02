@@ -46,6 +46,26 @@ class TestPayloadLimits:
         )
         assert res.status_code == 422
 
+    def test_sec_med_01_null_byte_rejection(self, client):
+        """SEC-MED-01: Null-byte rejected with 422 Binary or non-text content rejected."""
+        res = client.post(
+            "/api/code-to-english",
+            json={"raw_code": "print('hello')\x00extra", "language": "python"},
+        )
+        assert res.status_code == 422
+        assert "Binary or non-text content rejected" in res.json()["detail"]
+
+    def test_sec_med_01_printable_ratio_threshold(self, client):
+        """SEC-MED-01: Reject input when printable characters ratio < 85%."""
+        non_printable = "\x01\x02\x03\x04\x05\x06\x07\x08\x0b\x0c\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17"
+        payload = "x" * 80 + non_printable
+        res = client.post(
+            "/api/code-to-english",
+            json={"raw_code": payload, "language": "python"},
+        )
+        assert res.status_code == 422
+        assert "Input contains too many non-printable characters" in res.json()["detail"]
+
 
 class TestResponseNormalization:
     """Test the normalize_blocks function handles various LLM response shapes."""

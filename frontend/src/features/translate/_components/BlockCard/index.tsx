@@ -183,7 +183,7 @@ export const BlockCard = memo(function BlockCard({
                         {block.english_translation}
                       </TypographyProse>
                     </div>
-                    <div className="absolute right-4 top-4 flex gap-1.5 z-10 opacity-0 group-hover:opacity-100 transition-all">
+                    <div className="absolute right-4 top-4 flex gap-1.5 z-10 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-all">
                       <Button 
                         variant="outline" 
                         size="icon" 
