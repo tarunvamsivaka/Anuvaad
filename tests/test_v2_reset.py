@@ -127,3 +127,70 @@ class TestV2TranslateEndpoints:
         assert data["status"] == "success"
         assert data["updated_code"] == "score = 0\nscore += 25"
         assert len(data["blocks"]) == 2
+
+
+class TestHistoryDispatchAndJsonFallback:
+    def test_dispatch_history_uses_background_tasks_by_default(self, monkeypatch):
+        from fastapi import BackgroundTasks
+
+        from app.core.quota import save_translation_background
+        from app.routers.translate.dependencies import dispatch_history
+
+        monkeypatch.delenv("ENABLE_CELERY_WORKERS", raising=False)
+        bg = BackgroundTasks()
+        with patch("app.queue.tasks.save_translation_history_task.delay") as mock_celery:
+            dispatch_history(
+                bg,
+                user_email="student@example.com",
+                mode="Code → English",
+                source_language="c",
+                target_language="english",
+                input_text="[ZDR-PROTECTED]",
+                blocks=[{"id": "b1", "code_snippet": "int x=0;", "english_translation": "Sets x to 0"}],
+                model_used="Groq GPT-OSS 120B",
+            )
+        mock_celery.assert_not_called()
+        assert len(bg.tasks) == 1
+        assert bg.tasks[0].func is save_translation_background
+
+    @pytest.mark.asyncio
+    async def test_get_completion_retries_without_response_format_on_400(self):
+        from app.services.ai.completion import get_completion
+
+        class JsonValidateError(Exception):
+            status_code = 400
+
+        ok_resp = MagicMock()
+        ok_resp.choices = [
+            MagicMock(
+                message=MagicMock(
+                    content='{"blocks":[{"id":"b1","code_snippet":"printf(\\"hi\\");","english_translation":"Prints hi"}]}'
+                )
+            )
+        ]
+
+        mock_groq = MagicMock()
+        mock_groq.chat.completions.create = AsyncMock(
+            side_effect=[JsonValidateError("json_validate_failed"), ok_resp]
+        )
+
+        with (
+            patch.dict("os.environ", {"GROQ_API_KEY": "test_key"}),
+            patch("app.services.ai.check_and_track_groq_limits", new_callable=AsyncMock),
+            patch("app.services.ai._get_groq_client", return_value=mock_groq),
+        ):
+            content, model_name = await get_completion(
+                prompt='printf("hi\\n");',
+                system_instruction="Explain",
+                mode="explanation",
+                response_format="json_object",
+            )
+
+        assert model_name == "Groq GPT-OSS 120B"
+        assert "Prints hi" in content
+        assert mock_groq.chat.completions.create.await_count == 2
+        first_call = mock_groq.chat.completions.create.await_args_list[0].kwargs
+        second_call = mock_groq.chat.completions.create.await_args_list[1].kwargs
+        assert "response_format" in first_call
+        assert "response_format" not in second_call
+

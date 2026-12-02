@@ -253,41 +253,67 @@ async def get_completion(
         {"role": "user", "content": prompt},
     ]
 
-    kwargs = {"max_tokens": max_tokens}
+    effective_max_tokens = min(max_tokens, 1200) if mode == "explanation" else min(max_tokens, 1500)
+    kwargs = {"max_tokens": effective_max_tokens}
     if response_format == "json_object" and not use_r1:
         kwargs["response_format"] = {"type": "json_object"}
 
     metrics_obj = _gw("metrics", metrics)
+
+    async def _invoke_candidate(cand: dict, call_kwargs: dict) -> str:
+        with (
+            sentry_sdk.start_span(
+                op="llm.completion",
+                description=f"LLM: {cand['name']}",
+            )
+            if _SENTRY_AVAILABLE
+            else _nullctx()
+        ) as span:
+            if _SENTRY_AVAILABLE and span:
+                span.set_tag("llm.provider", cand["name"])
+                span.set_tag("llm.model", cand["model"])
+                span.set_tag("llm.mode", mode)
+            response = await asyncio.wait_for(
+                cand["client"].chat.completions.create(model=cand["model"], messages=messages, **call_kwargs),
+                timeout=LLM_TIMEOUT,
+            )
+        return _clean_json_response(response.choices[0].message.content)
 
     for cand in candidates:
         cand_kwargs = dict(kwargs)
         if not cand.get("json_mode", True):
             cand_kwargs.pop("response_format", None)
         try:
-            with (
-                sentry_sdk.start_span(
-                    op="llm.completion",
-                    description=f"LLM: {cand['name']}",
-                )
-                if _SENTRY_AVAILABLE
-                else _nullctx()
-            ) as span:
-                if _SENTRY_AVAILABLE and span:
-                    span.set_tag("llm.provider", cand["name"])
-                    span.set_tag("llm.model", cand["model"])
-                    span.set_tag("llm.mode", mode)
-                response = await asyncio.wait_for(
-                    cand["client"].chat.completions.create(model=cand["model"], messages=messages, **cand_kwargs),
-                    timeout=LLM_TIMEOUT,
-                )
+            content = await _invoke_candidate(cand, cand_kwargs)
             await metrics_obj.record_model_call(cand["model"])
-            return _clean_json_response(response.choices[0].message.content), cand["name"]
+            return content, cand["name"]
         except TimeoutError:
             await metrics_obj.record_model_call(cand["model"], is_error=True)
             logger.warning("LLM API Timeout after %ss on %s; falling through", LLM_TIMEOUT, cand["name"])
         except Exception as cand_e:
-            await metrics_obj.record_model_call(cand["model"], is_error=True)
             status_code = getattr(cand_e, "status_code", None)
+            err_str = str(cand_e).lower()
+            if "response_format" in cand_kwargs and (status_code == 400 or "json_validate_failed" in err_str):
+                logger.warning(
+                    "Provider %s returned 400/json_validate_failed; retrying without response_format",
+                    cand["name"],
+                )
+                retry_kwargs = dict(cand_kwargs)
+                retry_kwargs.pop("response_format", None)
+                try:
+                    content = await _invoke_candidate(cand, retry_kwargs)
+                    await metrics_obj.record_model_call(cand["model"])
+                    return content, cand["name"]
+                except Exception as retry_err:
+                    await metrics_obj.record_model_call(cand["model"], is_error=True)
+                    logger.warning(
+                        "Provider %s retry without response_format failed (%s); falling through",
+                        cand["name"],
+                        type(retry_err).__name__,
+                    )
+                    continue
+
+            await metrics_obj.record_model_call(cand["model"], is_error=True)
             logger.warning(
                 "Provider %s failed (%s, status=%s); falling through",
                 cand["name"],

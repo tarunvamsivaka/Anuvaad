@@ -10,13 +10,20 @@ export function detectCodeLanguage(code: string): string {
   const sample = code.trim();
   if (!sample) return "python";
   if (/<(!DOCTYPE|html|div|span|p|button|script|style)\b/i.test(sample)) return "html";
-  if (/\b(def |import |elif |print\(|lambda |None\b|True\b|False\b)/.test(sample)) return "python";
+  if (/#include\s*<(iostream|vector|string|algorithm|bits\/stdc\+\+\.h)>|\bstd::|\bcout\s*<<|\bcin\s*>>/.test(sample)) {
+    return "cpp";
+  }
+  if (/#include\s*<(stdio|stdlib|string|math|ctype)\.h>|\bprintf\s*\(|\bscanf\s*\(|\bint\s+main\s*\(/.test(sample)) {
+    return "c";
+  }
+  if (/\b(def |import |elif |lambda |None\b|True\b|False\b)/.test(sample) || /(?:^|[^\w])print\s*\(/.test(sample)) {
+    return "python";
+  }
   if (/\b(function |const |let |var |=>|console\.log|document\.|async\s+function)\b/.test(sample)) {
     if (/:\s*(string|number|boolean|Record<|interface\s+|type\s+)/.test(sample)) return "typescript";
     return "javascript";
   }
   if (/\b(public\s+class|System\.out\.println|static\s+void\s+main)\b/.test(sample)) return "java";
-  if (/\b(#include|std::|cout\s*<<|int\s+main\s*\()\b/.test(sample)) return "cpp";
   if (/\b(fn\s+main|let\s+mut|println!\()\b/.test(sample)) return "rust";
   if (/\b(package\s+main|func\s+main|fmt\.Println)\b/.test(sample)) return "go";
   if (/^\s*(SELECT|INSERT|UPDATE|DELETE|CREATE\s+TABLE)\b/im.test(sample)) return "sql";

@@ -14,6 +14,7 @@ FIX-25 (P1-10/A10): Added URL-in-code SSRF hardening in validate_code_input.
 
 import asyncio
 import base64
+import os
 import re
 import unicodedata
 
@@ -280,8 +281,11 @@ def dispatch_history(
         repository_name=repository_name,
         file_path=file_path,
     )
-    try:
-        save_translation_history_task.delay(**kwargs)
-    except Exception as celery_err:
-        logger.warning(f"Celery unavailable ({celery_err!s}); falling back to BackgroundTasks for history save.")
-        background_tasks.add_task(save_translation_background, **kwargs)
+    if os.getenv("ENABLE_CELERY_WORKERS", "false").lower() == "true":
+        try:
+            save_translation_history_task.delay(**kwargs)
+            return
+        except Exception as celery_err:
+            logger.warning(f"Celery unavailable ({celery_err!s}); falling back to BackgroundTasks for history save.")
+
+    background_tasks.add_task(save_translation_background, **kwargs)
