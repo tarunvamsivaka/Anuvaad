@@ -193,3 +193,71 @@ class TestHistoryDispatchAndJsonFallback:
         second_call = mock_groq.chat.completions.create.await_args_list[1].kwargs
         assert "response_format" in first_call
         assert "response_format" not in second_call
+
+    def test_c_calculator_fenced_json_with_sliced_switch_case(self, client):
+        c_code = """#include <stdio.h>
+int main() {
+    int op;
+    double a, b;
+    scanf("%d %lf %lf", &op, &a, &b);
+    switch (op) {
+        case 1:
+            printf("%.2lf\\n", a + b);
+            break;
+        default:
+            printf("Unknown\\n");
+    }
+    return 0;
+}"""
+        fenced_json = (
+            "```json\n"
+            + json.dumps(
+                {
+                    "summary": "A simple C calculator that reads two numbers and adds them when option 1 is chosen.",
+                    "blocks": [
+                        {
+                            "id": "b1",
+                            "code_snippet": "#include <stdio.h>",
+                            "english_translation": "Loads standard input and output tools.",
+                        },
+                        {
+                            "id": "b2",
+                            "code_snippet": 'case 1:\n            printf("%.2lf\\n", a + b);\n            break;',
+                            "english_translation": "If the user picks 1, prints the sum of the two numbers.",
+                        },
+                    ],
+                }
+            )
+            + "\n```"
+        )
+
+        with patch(
+            "app.routers.translate.code_to_english.get_completion",
+            new_callable=AsyncMock,
+            return_value=(fenced_json, "Groq GPT-OSS 120B"),
+        ):
+            res = client.post(
+                "/api/v1/translate/code-to-english",
+                json={"raw_code": c_code, "language": "c", "tone": "simple"},
+            )
+
+        assert res.status_code == 200
+        data = res.json()
+        assert "What this does:" in data["plain_english"]
+        assert len(data["blocks"]) == 2
+
+    def test_plain_text_non_json_fallback_returns_200(self, client):
+        with patch(
+            "app.routers.translate.code_to_english.get_completion",
+            new_callable=AsyncMock,
+            return_value=("This C program prints Hello World to the screen.", "OpenRouter Free"),
+        ):
+            res = client.post(
+                "/api/v1/translate/code-to-english",
+                json={"raw_code": 'printf("Hello World");', "language": "c", "tone": "simple"},
+            )
+
+        assert res.status_code == 200
+        data = res.json()
+        assert "Hello World" in data["plain_english"]
+        assert data["blocks"][0]["code_snippet"] == 'printf("Hello World");'

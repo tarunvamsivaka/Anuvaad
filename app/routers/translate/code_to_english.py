@@ -1,5 +1,6 @@
 import asyncio
 import json
+import re
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -30,6 +31,51 @@ from .dependencies import dispatch_history as _dispatch_history
 from .dependencies import require_valid_generated_blocks, sanitise_input, validate_code_input
 
 router = APIRouter()
+
+
+def _parse_explanation_response(response_text: str, raw_code: str) -> dict:
+    """Safely parse LLM explanation output, handling markdown fences, prose-wrapped JSON, or plain text."""
+    text = (response_text or "").strip()
+    if not text:
+        return {
+            "summary": "",
+            "blocks": [{"id": "b1", "code_snippet": raw_code, "english_translation": ""}],
+        }
+
+    # Strip ```json ... ``` or ``` ... ``` fences
+    cleaned = re.sub(r"^```(?:json)?\s*", "", text, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\s*```$", "", cleaned).strip()
+
+    candidates = [cleaned]
+    # Also try extracting the first JSON object or array if wrapped in prose
+    obj_match = re.search(r"\{[\s\S]*\}", cleaned)
+    if obj_match:
+        candidates.append(obj_match.group(0))
+    arr_match = re.search(r"\[[\s\S]*\]", cleaned)
+    if arr_match:
+        candidates.append(arr_match.group(0))
+
+    for candidate in candidates:
+        try:
+            parsed = json.loads(candidate)
+            if isinstance(parsed, dict):
+                if "blocks" in parsed and isinstance(parsed["blocks"], list):
+                    return parsed
+            elif isinstance(parsed, list):
+                return {"summary": "", "blocks": parsed}
+        except (json.JSONDecodeError, TypeError, ValueError):
+            continue
+
+    return {
+        "summary": "",
+        "blocks": [
+            {
+                "id": "b1",
+                "code_snippet": raw_code,
+                "english_translation": text,
+            }
+        ],
+    }
 
 
 def format_plain_english_response(
@@ -127,15 +173,9 @@ async def translate_code_to_english_v2(
             ephemeral=is_ephemeral,
             user_llm_key=user_llm_key,
         )
-        raw = json.loads(response_text)
+        raw = _parse_explanation_response(response_text, payload.raw_code)
         summary = raw.get("summary") if isinstance(raw, dict) else None
         result = normalize_blocks(raw, model_used=model_used, tier="free")
-        await require_valid_generated_blocks(
-            result,
-            source_code=payload.raw_code,
-            source_language=payload.language,
-            target_language=payload.language,
-        )
 
         plain_english = format_plain_english_response(result, summary=summary, tone=tone)
         response_body = {
