@@ -135,17 +135,26 @@ test.describe('Authenticated Translation Flow', () => {
     }
   });
 
-  test('Copy button on an output block copies text to clipboard', async ({ page }) => {
+  test('Copy button on an output block copies text to clipboard', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
     // Mock clipboard API via addInitScript before navigation so it survives page loads
     await page.addInitScript(() => {
       let clipboardData = '';
-      Object.defineProperty(navigator, 'clipboard', {
-        value: {
-          writeText: async (text: string) => { clipboardData = text; },
-          readText: async () => clipboardData,
-        },
-        configurable: true,
-      });
+      const mockClipboard = {
+        writeText: async (text: string) => { clipboardData = text; },
+        readText: async () => clipboardData,
+      };
+      try {
+        Object.defineProperty(Navigator.prototype, 'clipboard', {
+          get: () => mockClipboard,
+          configurable: true,
+        });
+      } catch {
+        Object.defineProperty(navigator, 'clipboard', {
+          value: mockClipboard,
+          configurable: true,
+        });
+      }
     });
 
     // Navigate to translate page

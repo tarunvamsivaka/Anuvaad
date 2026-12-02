@@ -46,14 +46,22 @@ export const BlockCard = memo(function BlockCard({
 
   const copyCode = useCallback(() => {
     if (!block?.code_snippet) return;
-    navigator.clipboard.writeText(block.code_snippet);
+    try {
+      void navigator.clipboard?.writeText(block.code_snippet);
+    } catch {
+      // Clipboard API may be unavailable in restricted contexts
+    }
     setCopiedCode(true);
     setTimeout(() => setCopiedCode(false), 2000);
   }, [block?.code_snippet]);
 
   const copyText = useCallback(() => {
     if (!block?.english_translation) return;
-    navigator.clipboard.writeText(block.english_translation);
+    try {
+      void navigator.clipboard?.writeText(block.english_translation);
+    } catch {
+      // Clipboard API may be unavailable in restricted contexts
+    }
     setCopiedText(true);
     setTimeout(() => setCopiedText(false), 2000);
   }, [block?.english_translation]);

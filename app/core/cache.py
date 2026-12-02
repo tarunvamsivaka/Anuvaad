@@ -160,8 +160,13 @@ class RedisCache:
         # Priority 1: Standard Redis via REDIS_URL
         redis_url = os.environ.get("REDIS_URL")
         if redis_url:
-            if "upstash.io" in redis_url and redis_url.startswith("redis://"):
-                redis_url = redis_url.replace("redis://", "rediss://", 1)
+            _parsed_initial = urlparse(redis_url)
+            if (
+                _parsed_initial.hostname
+                and (_parsed_initial.hostname == "upstash.io" or _parsed_initial.hostname.endswith(".upstash.io"))
+                and _parsed_initial.scheme == "redis"
+            ):
+                redis_url = "rediss://" + redis_url[len("redis://") :]
 
             try:
                 import redis.asyncio as aioredis

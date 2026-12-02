@@ -266,7 +266,7 @@ async def get_completion(
             with (
                 sentry_sdk.start_span(
                     op="llm.completion",
-                    name=f"LLM: {cand['name']}",
+                    description=f"LLM: {cand['name']}",
                 )
                 if _SENTRY_AVAILABLE
                 else _nullctx()
