@@ -30,7 +30,9 @@ class TestPrivacyDefaults:
         from app.repositories import privacy
 
         monkeypatch.delenv("TESTING", raising=False)
-        with patch("app.repositories.privacy.get_preferences", new_callable=AsyncMock, side_effect=RuntimeError("db down")):
+        with patch(
+            "app.repositories.privacy.get_preferences", new_callable=AsyncMock, side_effect=RuntimeError("db down")
+        ):
             allowed = await privacy.may_store_code_history("student@example.com")
         assert allowed is True
 
@@ -170,9 +172,7 @@ class TestHistoryDispatchAndJsonFallback:
         ]
 
         mock_groq = MagicMock()
-        mock_groq.chat.completions.create = AsyncMock(
-            side_effect=[JsonValidateError("json_validate_failed"), ok_resp]
-        )
+        mock_groq.chat.completions.create = AsyncMock(side_effect=[JsonValidateError("json_validate_failed"), ok_resp])
 
         with (
             patch.dict("os.environ", {"GROQ_API_KEY": "test_key"}),
@@ -193,4 +193,3 @@ class TestHistoryDispatchAndJsonFallback:
         second_call = mock_groq.chat.completions.create.await_args_list[1].kwargs
         assert "response_format" in first_call
         assert "response_format" not in second_call
-

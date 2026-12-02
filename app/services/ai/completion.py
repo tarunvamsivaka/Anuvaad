@@ -162,7 +162,9 @@ async def get_completion(
     groq_api_key = os.getenv("GROQ_API_KEY")
     if groq_api_key or not candidates:
         try:
-            await _gw("check_and_track_groq_limits", check_and_track_groq_limits)(prompt, expected_output_tokens=max_tokens)
+            await _gw("check_and_track_groq_limits", check_and_track_groq_limits)(
+                prompt, expected_output_tokens=max_tokens
+            )
             groq_client = _gw("_get_groq_client", _get_groq_client)()
             candidates.append(
                 {
