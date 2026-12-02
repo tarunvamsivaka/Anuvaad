@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Search, Trash2, ArrowUpRight, Loader2 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { EmptySavedDoodle } from "@/components/EditorialDoodles";
+import { NoticeCard } from "@/components/NoticeCard";
 
 interface HistoryBlock {
   id?: string;
@@ -46,6 +47,8 @@ export default function SavedHistoryPage() {
   const { user, session, loading: authLoading } = useAuth();
   const [items, setItems] = useState<HistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
   const [search, setSearch] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -57,24 +60,35 @@ export default function SavedHistoryPage() {
     }
 
     let cancelled = false;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+
     async function loadHistory() {
       setLoading(true);
+      setLoadError(null);
       try {
         const res = await fetch("/api/v1/history?limit=50", {
           headers: {
             Authorization: `Bearer ${session!.access_token}`,
           },
+          signal: controller.signal,
         });
         if (!res.ok) throw new Error("Failed to load saved explanations");
         const data = await res.json();
         if (!cancelled) {
           setItems(Array.isArray(data?.items) ? data.items : []);
         }
-      } catch {
+      } catch (err) {
         if (!cancelled) {
-          toast.error("Could not load your saved explanations right now.");
+          const isTimeout = err instanceof Error && err.name === "AbortError";
+          setLoadError(
+            isTimeout
+              ? "Loading your saved explanations timed out. Please try again."
+              : "Could not load your saved explanations right now."
+          );
         }
       } finally {
+        clearTimeout(timeoutId);
         if (!cancelled) setLoading(false);
       }
     }
@@ -82,8 +96,10 @@ export default function SavedHistoryPage() {
     loadHistory();
     return () => {
       cancelled = true;
+      clearTimeout(timeoutId);
+      controller.abort();
     };
-  }, [authLoading, user, session]);
+  }, [authLoading, user, session, reloadTick]);
 
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -200,8 +216,19 @@ export default function SavedHistoryPage() {
         </div>
       )}
 
+      {/* Inline error notice */}
+      {!authLoading && !loading && loadError && (
+        <div className="mt-6">
+          <NoticeCard
+            message={loadError}
+            onRetry={() => setReloadTick((t) => t + 1)}
+            onDismiss={() => setLoadError(null)}
+          />
+        </div>
+      )}
+
       {/* Empty state */}
-      {!authLoading && !loading && user && filteredItems.length === 0 && (
+      {!authLoading && !loading && !loadError && user && filteredItems.length === 0 && (
         <div className="mt-10 rounded-3xl border border-[#E6E1D8] bg-white p-10 text-center">
           <div className="flex justify-center">
             <EmptySavedDoodle />

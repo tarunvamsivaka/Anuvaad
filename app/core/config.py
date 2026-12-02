@@ -18,6 +18,12 @@ from fastapi import FastAPI
 
 load_dotenv()
 
+
+def _clean_env(name: str, default: str = "") -> str:
+    """Read an environment variable and strip surrounding quotes and whitespace."""
+    return os.getenv(name, default).strip().strip('"').strip("'").strip()
+
+
 # ── ENVIRONMENT ──
 ENV: str = os.getenv("ENV", "development").lower()
 _is_production: bool = ENV == "production"
@@ -107,7 +113,7 @@ STRIPE_PRICE_ID_PRO: str = os.getenv("STRIPE_PRICE_ID_PRO", "price_anuvaad_pro_m
 SUPABASE_URL: str = os.getenv("SUPABASE_URL", "")
 SUPABASE_SERVICE_KEY: str = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
 SUPABASE_ANON_KEY: str = os.getenv("SUPABASE_ANON_KEY", "")
-DATABASE_URL: str = os.getenv("DATABASE_URL", "")
+DATABASE_URL: str = _clean_env("DATABASE_URL")
 
 # PERF-01: Supabase PgBouncer connection pooler URL (port 6543 vs 5432).
 # Use this URL for SQLAlchemy in production to cap connections across all Gunicorn workers.
@@ -115,7 +121,8 @@ DATABASE_URL: str = os.getenv("DATABASE_URL", "")
 # Format: postgresql://postgres.[project-ref]:[password]@aws-0-ap-south-1.pooler.supabase.com:6543/postgres
 #
 # If not set, falls back to DATABASE_URL (direct connection — fine for dev/single-worker).
-DATABASE_POOL_URL: str = os.getenv("DATABASE_POOL_URL", "") or DATABASE_URL
+DATABASE_POOL_URL: str = _clean_env("DATABASE_POOL_URL") or DATABASE_URL
+REDIS_URL: str = _clean_env("REDIS_URL")
 
 RESEND_API_KEY: str = os.getenv("RESEND_API_KEY", "")
 SENTRY_DSN: str = os.getenv("SENTRY_DSN", "")
@@ -124,14 +131,14 @@ METRICS_PASSWORD: str = os.getenv("METRICS_PASSWORD", "")
 
 # FIX-04 (P0-04): Supabase JWT secret for local JWT verification (zero HTTP round-trips).
 # Found in: Supabase Dashboard → Settings → API → JWT Settings → JWT Secret
-SUPABASE_JWT_SECRET: str = os.getenv("SUPABASE_JWT_SECRET", "")
+SUPABASE_JWT_SECRET: str = _clean_env("SUPABASE_JWT_SECRET")
 
 # ── SECURITY — ENCRYPTION & JWT ──
 # FIX-01 (P0-01): Fernet key used to encrypt GitHub OAuth tokens at rest.
 # For key rotation without downtime, use TOKEN_ENCRYPTION_KEYS (comma-separated,
 # newest key first).  Falls back to TOKEN_ENCRYPTION_KEY for backwards-compat.
 # Generate a new key: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
-_token_enc_env = os.getenv("TOKEN_ENCRYPTION_KEY", "")
+_token_enc_env = _clean_env("TOKEN_ENCRYPTION_KEY")
 if not _token_enc_env and SUPABASE_JWT_SECRET:
     import base64
     import hashlib
@@ -143,7 +150,7 @@ if not _token_enc_env and SUPABASE_JWT_SECRET:
 TOKEN_ENCRYPTION_KEY: str = _token_enc_env
 
 # Backwards-compat: fallback to TOKEN_ENCRYPTION_KEY if HISTORY_ENCRYPTION_KEYS is not explicitly provided
-HISTORY_ENCRYPTION_KEYS: str = os.getenv("HISTORY_ENCRYPTION_KEYS", "") or TOKEN_ENCRYPTION_KEY
+HISTORY_ENCRYPTION_KEYS: str = _clean_env("HISTORY_ENCRYPTION_KEYS") or TOKEN_ENCRYPTION_KEY
 
 # SEC-04: Derive isolated AUDIT_HMAC_KEY if not explicitly set, without reusing TOKEN_ENCRYPTION_KEY directly
 _audit_hmac_env = os.getenv("AUDIT_HMAC_KEY", "")

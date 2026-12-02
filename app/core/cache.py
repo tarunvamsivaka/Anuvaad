@@ -158,7 +158,7 @@ class RedisCache:
         self._backend = "memory"
 
         # Priority 1: Standard Redis via REDIS_URL
-        redis_url = os.environ.get("REDIS_URL")
+        redis_url = os.environ.get("REDIS_URL", "").strip().strip('"').strip("'").strip()
         if redis_url:
             _parsed_initial = urlparse(redis_url)
             if (
