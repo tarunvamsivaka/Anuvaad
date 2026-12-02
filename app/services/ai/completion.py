@@ -25,6 +25,7 @@ from app.services.ai.clients import (
     _get_deepseek_client,
     _get_gemini_client,
     _get_groq_client,
+    _get_nvidia_client,
     _get_openrouter_client,
 )
 from app.services.ai.prompts import (
@@ -160,38 +161,27 @@ async def get_completion(
     # 2. Groq Primary & Fallback (Standard Free Tier)
     groq_api_key = os.getenv("GROQ_API_KEY")
     if groq_api_key or not candidates:
-        await _gw("check_and_track_groq_limits", check_and_track_groq_limits)(prompt, expected_output_tokens=max_tokens)
-        groq_client = _gw("_get_groq_client", _get_groq_client)()
-        if use_r1:
+        try:
+            await _gw("check_and_track_groq_limits", check_and_track_groq_limits)(prompt, expected_output_tokens=max_tokens)
+            groq_client = _gw("_get_groq_client", _get_groq_client)()
             candidates.append(
                 {
                     "client": groq_client,
-                    "model": "deepseek-r1-distill-llama-70b",
-                    "name": "Groq DeepSeek R1",
+                    "model": "openai/gpt-oss-120b",
+                    "name": "Groq GPT-OSS 120B",
+                    "json_mode": True,
                 }
             )
             candidates.append(
                 {
                     "client": groq_client,
-                    "model": "llama-3.3-70b-versatile",
-                    "name": "Groq Llama 3.3 (fallback)",
+                    "model": "openai/gpt-oss-20b",
+                    "name": "Groq GPT-OSS 20B (fallback)",
+                    "json_mode": True,
                 }
             )
-        else:
-            candidates.append(
-                {
-                    "client": groq_client,
-                    "model": "llama-3.3-70b-versatile",
-                    "name": "Groq Llama 3.3",
-                }
-            )
-            candidates.append(
-                {
-                    "client": groq_client,
-                    "model": "llama-3.1-8b-instant",
-                    "name": "Groq Llama 3.1 8B (fallback)",
-                }
-            )
+        except Exception as groq_limit_err:
+            logger.warning("Groq skipped (%s); falling through to next provider", type(groq_limit_err).__name__)
 
     # 3. Gemini Fallback
     gemini_client = _gw("_get_gemini_client", _get_gemini_client)()
@@ -199,19 +189,37 @@ async def get_completion(
         candidates.append(
             {
                 "client": gemini_client,
-                "model": "gemini-2.0-flash",
-                "name": "Google Gemini 2.0 Flash",
-            }
-        )
-        candidates.append(
-            {
-                "client": gemini_client,
-                "model": "gemini-1.5-flash",
-                "name": "Google Gemini 1.5 Flash",
+                "model": "gemini-2.5-flash",
+                "name": "Google Gemini 2.5 Flash",
+                "json_mode": True,
             }
         )
 
-    # 4. Cerebras Fallback
+    # 4. NVIDIA NIM Fallback
+    nvidia_client = _gw("_get_nvidia_client", _get_nvidia_client)()
+    if nvidia_client:
+        candidates.append(
+            {
+                "client": nvidia_client,
+                "model": "meta/llama-3.1-8b-instruct",
+                "name": "NVIDIA NIM Llama 3.1 8B",
+                "json_mode": False,
+            }
+        )
+
+    # 5. OpenRouter Fallback
+    openrouter_client = _gw("_get_openrouter_client", _get_openrouter_client)()
+    if openrouter_client:
+        candidates.append(
+            {
+                "client": openrouter_client,
+                "model": "openrouter/free",
+                "name": "OpenRouter Free",
+                "json_mode": False,
+            }
+        )
+
+    # 6. Optional Cerebras / DeepSeek if configured
     cerebras_client = _gw("_get_cerebras_client", _get_cerebras_client)()
     if cerebras_client:
         candidates.append(
@@ -219,10 +227,10 @@ async def get_completion(
                 "client": cerebras_client,
                 "model": "llama3.3-70b",
                 "name": "Cerebras Llama 3.3 70B",
+                "json_mode": True,
             }
         )
 
-    # 5. DeepSeek Fallback
     deepseek_client = _gw("_get_deepseek_client", _get_deepseek_client)()
     if deepseek_client:
         candidates.append(
@@ -230,17 +238,7 @@ async def get_completion(
                 "client": deepseek_client,
                 "model": "deepseek-reasoner" if use_r1 else "deepseek-chat",
                 "name": "DeepSeek API",
-            }
-        )
-
-    # 6. OpenRouter Fallback
-    openrouter_client = _gw("_get_openrouter_client", _get_openrouter_client)()
-    if openrouter_client:
-        candidates.append(
-            {
-                "client": openrouter_client,
-                "model": "meta-llama/llama-3.3-70b-instruct",
-                "name": "OpenRouter",
+                "json_mode": True,
             }
         )
 
@@ -262,6 +260,9 @@ async def get_completion(
     metrics_obj = _gw("metrics", metrics)
 
     for cand in candidates:
+        cand_kwargs = dict(kwargs)
+        if not cand.get("json_mode", True):
+            cand_kwargs.pop("response_format", None)
         try:
             with (
                 sentry_sdk.start_span(
@@ -276,17 +277,23 @@ async def get_completion(
                     span.set_tag("llm.model", cand["model"])
                     span.set_tag("llm.mode", mode)
                 response = await asyncio.wait_for(
-                    cand["client"].chat.completions.create(model=cand["model"], messages=messages, **kwargs),
+                    cand["client"].chat.completions.create(model=cand["model"], messages=messages, **cand_kwargs),
                     timeout=LLM_TIMEOUT,
                 )
             await metrics_obj.record_model_call(cand["model"])
             return _clean_json_response(response.choices[0].message.content), cand["name"]
         except TimeoutError:
             await metrics_obj.record_model_call(cand["model"], is_error=True)
-            logger.error("LLM API Timeout after %ss on %s", LLM_TIMEOUT, cand["name"])
+            logger.warning("LLM API Timeout after %ss on %s; falling through", LLM_TIMEOUT, cand["name"])
         except Exception as cand_e:
             await metrics_obj.record_model_call(cand["model"], is_error=True)
-            logger.warning("Provider %s failed (%s)", cand["name"], type(cand_e).__name__)
+            status_code = getattr(cand_e, "status_code", None)
+            logger.warning(
+                "Provider %s failed (%s, status=%s); falling through",
+                cand["name"],
+                type(cand_e).__name__,
+                status_code,
+            )
 
     if not ephemeral:
         find_stale_fn = _gw("find_stale_translation", find_stale_translation)

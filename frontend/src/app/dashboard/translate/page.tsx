@@ -12,6 +12,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { NoticeCard } from "@/components/NoticeCard";
 import {
   detectCodeLanguage,
   explainCodeToEnglish,
@@ -32,6 +33,7 @@ export default function StudioPage() {
   const [flashEnglish, setFlashEnglish] = useState(false);
   const [copiedPane, setCopiedPane] = useState<"code" | "english" | null>(null);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saved">("idle");
+  const [notice, setNotice] = useState<{ message: string; action: "explain" | "sync" } | null>(null);
 
   const detectedLanguage = detectCodeLanguage(code);
 
@@ -75,9 +77,10 @@ export default function StudioPage() {
 
   async function handleExplain() {
     if (!code.trim()) {
-      toast.error("Paste some code first so I can explain it.");
+      setNotice({ message: "Paste some code first so I can explain it.", action: "explain" });
       return;
     }
+    setNotice(null);
     setIsExplaining(true);
     try {
       const res = await explainCodeToEnglish({
@@ -95,7 +98,10 @@ export default function StudioPage() {
         toast.success("Explained!");
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not explain this code.");
+      setNotice({
+        message: err instanceof Error ? err.message : "Could not explain this code right now.",
+        action: "explain",
+      });
     } finally {
       setIsExplaining(false);
     }
@@ -103,9 +109,10 @@ export default function StudioPage() {
 
   async function handleUpdateCode() {
     if (!english.trim()) {
-      toast.error("Write or edit the plain English first.");
+      setNotice({ message: "Write or edit the plain English first.", action: "sync" });
       return;
     }
+    setNotice(null);
     setIsSyncing(true);
     try {
       const res = await syncEnglishToCode({
@@ -124,7 +131,10 @@ export default function StudioPage() {
         toast.success("Code updated!");
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not update the code.");
+      setNotice({
+        message: err instanceof Error ? err.message : "Could not update the code right now.",
+        action: "sync",
+      });
     } finally {
       setIsSyncing(false);
     }
@@ -196,6 +206,15 @@ export default function StudioPage() {
 
       {/* Spacious Two-Pane Card */}
       <div className="mt-5 rounded-3xl border border-[#E6E1D8] bg-white p-4 shadow-sm sm:p-6">
+        {notice && (
+          <div className="mb-4">
+            <NoticeCard
+              message={notice.message}
+              onRetry={() => (notice.action === "explain" ? handleExplain() : handleUpdateCode())}
+              onDismiss={() => setNotice(null)}
+            />
+          </div>
+        )}
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           {/* Left: Your Code */}
           <div

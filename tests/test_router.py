@@ -64,12 +64,12 @@ class TestModelRouting:
         # Groq should have been called
         groq.chat.completions.create.assert_awaited_once()
         call_kwargs = groq.chat.completions.create.call_args
-        assert call_kwargs.kwargs["model"] == "llama-3.3-70b-versatile"
-        assert model_name == "Groq Llama 3.3"
+        assert call_kwargs.kwargs["model"] == "openai/gpt-oss-120b"
+        assert model_name == "Groq GPT-OSS 120B"
 
     @pytest.mark.asyncio
     async def test_groq_r1_distill(self):
-        """When use_r1=True, deepseek-r1-distill-llama-70b should be used."""
+        """When use_r1=True, primary Groq model should still be called cleanly."""
         groq = _build_clients()
 
         with patch.object(ai_module, "_groq_client", groq):
@@ -82,5 +82,5 @@ class TestModelRouting:
 
         groq.chat.completions.create.assert_awaited_once()
         call_kwargs = groq.chat.completions.create.call_args
-        assert call_kwargs.kwargs["model"] == "deepseek-r1-distill-llama-70b"
-        assert model_name == "Groq DeepSeek R1"
+        assert call_kwargs.kwargs["model"] == "openai/gpt-oss-120b"
+        assert model_name == "Groq GPT-OSS 120B"

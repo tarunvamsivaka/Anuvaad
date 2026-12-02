@@ -29,6 +29,7 @@ from app.services.ai.clients import (
     _get_deepseek_client,
     _get_gemini_client,
     _get_groq_client,
+    _get_nvidia_client,
     _get_openrouter_client,
 )
 from app.services.ai.completion import _inject_symbol_contract
@@ -158,6 +159,7 @@ def _build_streaming_providers(
     gemini_client = _gw("_get_gemini_client", _get_gemini_client)()
     deepseek_client = _gw("_get_deepseek_client", _get_deepseek_client)()
     groq_client = _gw("_get_groq_client", _get_groq_client)()
+    nvidia_client = _gw("_get_nvidia_client", _get_nvidia_client)()
     openrouter_client = _gw("_get_openrouter_client", _get_openrouter_client)()
 
     req = (requested_model or "").lower().strip()
@@ -211,15 +213,16 @@ def _build_streaming_providers(
         if groq_client:
             providers.append((groq_client, "llama-3.3-70b-versatile", "Groq Llama Fallback"))
     else:
-        # Default / Auto (Optimal): High-speed streaming via Groq Primary -> Backup -> OpenRouter
+        # Default / Auto (Optimal): 4-Provider Failover Chain (Groq -> Gemini -> NVIDIA NIM -> OpenRouter)
         if groq_client:
-            primary_model = "deepseek-r1-distill-llama-70b" if use_r1 else "llama-3.3-70b-versatile"
-            fallback_model = "llama-3.3-70b-versatile" if use_r1 else "llama-3.1-8b-instant"
-            providers.append((groq_client, primary_model, "Groq Primary"))
-            providers.append((groq_client, fallback_model, "Groq Backup"))
+            providers.append((groq_client, "openai/gpt-oss-120b", "Groq GPT-OSS 120B"))
+            providers.append((groq_client, "openai/gpt-oss-20b", "Groq GPT-OSS 20B"))
+        if gemini_client:
+            providers.append((gemini_client, "gemini-2.5-flash", "Google Gemini 2.5 Flash"))
+        if nvidia_client:
+            providers.append((nvidia_client, "meta/llama-3.1-8b-instruct", "NVIDIA NIM Llama 3.1 8B"))
         if openrouter_client:
-            or_model = "deepseek/deepseek-r1" if use_r1 else "meta-llama/llama-3.3-70b-instruct"
-            providers.append((openrouter_client, or_model, "OpenRouter Backup"))
+            providers.append((openrouter_client, "openrouter/free", "OpenRouter Free"))
 
     return providers
 
@@ -357,7 +360,12 @@ async def stream_code_to_english(
                     stream_kwargs = {"stream": True}
                     if tier != "pro":
                         stream_kwargs["max_tokens"] = 1500
-                    if "r1" not in p_model.lower() and "reasoner" not in p_model.lower():
+                    if (
+                        "r1" not in p_model.lower()
+                        and "reasoner" not in p_model.lower()
+                        and "nvidia" not in p_name.lower()
+                        and "openrouter" not in p_name.lower()
+                    ):
                         stream_kwargs["response_format"] = {"type": "json_object"}
 
                     candidate_stream = await asyncio.wait_for(
@@ -376,8 +384,13 @@ async def stream_code_to_english(
                         break
                 except Exception as stream_err:
                     await _metrics.record_model_call(p_model, is_error=True)
+                    status_code = getattr(stream_err, "status_code", None)
                     _logger.warning(
-                        "Streaming provider %s (%s) failed (%s)", p_name, p_model, type(stream_err).__name__
+                        "Streaming provider %s (%s) failed (%s, status=%s); falling through",
+                        p_name,
+                        p_model,
+                        type(stream_err).__name__,
+                        status_code,
                     )
                     full_content = ""
                     continue
@@ -633,7 +646,12 @@ Return a JSON object with a single key 'blocks' containing an array of objects w
                     stream_kwargs = {"stream": True}
                     if tier != "pro":
                         stream_kwargs["max_tokens"] = 1500
-                    if "r1" not in p_model.lower() and "reasoner" not in p_model.lower():
+                    if (
+                        "r1" not in p_model.lower()
+                        and "reasoner" not in p_model.lower()
+                        and "nvidia" not in p_name.lower()
+                        and "openrouter" not in p_name.lower()
+                    ):
                         stream_kwargs["response_format"] = {"type": "json_object"}
 
                     candidate_stream = await asyncio.wait_for(
@@ -654,8 +672,13 @@ Return a JSON object with a single key 'blocks' containing an array of objects w
                         break
                 except Exception as stream_err:
                     await _metrics.record_model_call(p_model, is_error=True)
+                    status_code = getattr(stream_err, "status_code", None)
                     _logger.warning(
-                        "Streaming provider %s (%s) failed (%s)", p_name, p_model, type(stream_err).__name__
+                        "Streaming provider %s (%s) failed (%s, status=%s); falling through",
+                        p_name,
+                        p_model,
+                        type(stream_err).__name__,
+                        status_code,
                     )
                     full_content = ""
                     stream_chunks = []

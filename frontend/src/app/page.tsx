@@ -5,6 +5,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { Copy, Check, ArrowRight, ArrowLeft, Sparkles, Loader2 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
+import { NoticeCard } from "@/components/NoticeCard";
 import {
   WavyUnderline,
   HeroLearnerDoodle,
@@ -172,6 +173,7 @@ export default function HomePage() {
   const [flashCode, setFlashCode] = useState(false);
   const [flashEnglish, setFlashEnglish] = useState(false);
   const [copiedPane, setCopiedPane] = useState<"code" | "english" | null>(null);
+  const [notice, setNotice] = useState<{ message: string; action: "explain" | "sync" } | null>(null);
 
   const detectedLanguage = detectCodeLanguage(code);
   const activePreset = PRESETS.find((p) => p.id === activePresetId) || PRESETS[0];
@@ -207,9 +209,10 @@ export default function HomePage() {
 
   async function handleExplain() {
     if (!code.trim()) {
-      toast.error("Paste some code first so I can explain it.");
+      setNotice({ message: "Paste some code first so I can explain it.", action: "explain" });
       return;
     }
+    setNotice(null);
     setIsExplaining(true);
     try {
       const res = await explainCodeToEnglish({
@@ -224,7 +227,10 @@ export default function HomePage() {
         toast.success("Explained and saved to your history!");
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not explain this code.");
+      setNotice({
+        message: err instanceof Error ? err.message : "Could not explain this code right now.",
+        action: "explain",
+      });
     } finally {
       setIsExplaining(false);
     }
@@ -233,13 +239,14 @@ export default function HomePage() {
   async function handleUpdateCode(overrideEnglish?: string) {
     const targetEnglish = typeof overrideEnglish === "string" ? overrideEnglish : english;
     if (!targetEnglish.trim()) {
-      toast.error("Write what you want the code to do in plain English first.");
+      setNotice({ message: "Write what you want the code to do in plain English first.", action: "sync" });
       return;
     }
     if (typeof overrideEnglish === "string") {
       setEnglish(overrideEnglish);
       setFlashEnglish(true);
     }
+    setNotice(null);
     setIsSyncing(true);
     try {
       const res = await syncEnglishToCode({
@@ -255,7 +262,10 @@ export default function HomePage() {
         session?.access_token ? "Code updated & saved!" : "Code updated!"
       );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not update the code.");
+      setNotice({
+        message: err instanceof Error ? err.message : "Could not update the code right now.",
+        action: "sync",
+      });
     } finally {
       setIsSyncing(false);
     }
@@ -378,6 +388,17 @@ export default function HomePage() {
                 </button>
               </div>
             </div>
+
+            {/* Inline Editorial Notice Card */}
+            {notice && (
+              <div className="mt-4">
+                <NoticeCard
+                  message={notice.message}
+                  onRetry={() => (notice.action === "explain" ? handleExplain() : handleUpdateCode())}
+                  onDismiss={() => setNotice(null)}
+                />
+              </div>
+            )}
 
             {/* Two-Pane Editor */}
             <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">

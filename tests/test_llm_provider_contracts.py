@@ -18,6 +18,7 @@ def test_provider_client_initialization_and_shutdown(monkeypatch):
     monkeypatch.setattr("app.core.config.GEMINI_API_KEY", "test-gemini", raising=False)
     monkeypatch.setattr("app.core.config.DEEPSEEK_API_KEY", "test-deepseek", raising=False)
     monkeypatch.setattr("app.core.config.GROQ_API_KEY", "test-groq", raising=False)
+    monkeypatch.setattr("app.core.config.NVIDIA_API_KEY", "test-nvidia", raising=False)
     monkeypatch.setattr("app.core.config.OPENROUTER_API_KEY", "test-openrouter", raising=False)
 
     created: list[tuple[str, str]] = []
@@ -33,35 +34,43 @@ def test_provider_client_initialization_and_shutdown(monkeypatch):
         patch.object(clients, "_gemini_client", None),
         patch.object(clients, "_deepseek_client", None),
         patch.object(clients, "_groq_client", None),
+        patch.object(clients, "_nvidia_client", None),
         patch.object(clients, "_openrouter_client", None),
         patch.object(clients, "AsyncOpenAI", side_effect=fake_async_openai),
     ):
         clients.init_clients("test-groq")
 
         base_urls = {urlsplit(url) for _, url in created}
-        assert len(base_urls) == 5
+        assert len(base_urls) == 6
         assert all(url.scheme == "https" for url in base_urls)
         assert clients._get_cerebras_client() is not None
         assert clients._get_gemini_client() is not None
         assert clients._get_deepseek_client() is not None
         assert clients._get_groq_client() is not None
+        assert clients._get_nvidia_client() is not None
         assert clients._get_openrouter_client() is not None
 
 
 def test_streaming_provider_priority_contracts():
     """Verify _build_streaming_providers enforces deterministic fallback order."""
     mock_groq = MagicMock(name="groq")
+    mock_gemini = MagicMock(name="gemini")
+    mock_nvidia = MagicMock(name="nvidia")
     mock_openrouter = MagicMock(name="openrouter")
 
     with (
         patch("app.services.ai._get_groq_client", return_value=mock_groq),
+        patch("app.services.ai._get_gemini_client", return_value=mock_gemini),
+        patch("app.services.ai._get_nvidia_client", return_value=mock_nvidia),
         patch("app.services.ai._get_openrouter_client", return_value=mock_openrouter),
     ):
         auto_providers = _build_streaming_providers(requested_model=None, use_r1=False)
         assert [model for _, model, _ in auto_providers] == [
-            "llama-3.3-70b-versatile",
-            "llama-3.1-8b-instant",
-            "meta-llama/llama-3.3-70b-instruct",
+            "openai/gpt-oss-120b",
+            "openai/gpt-oss-20b",
+            "gemini-2.5-flash",
+            "meta/llama-3.1-8b-instruct",
+            "openrouter/free",
         ]
 
         r1_providers = _build_streaming_providers(requested_model="deepseek", use_r1=True)

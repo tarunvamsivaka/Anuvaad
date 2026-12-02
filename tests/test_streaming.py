@@ -168,9 +168,9 @@ class TestStreamingModelFailover:
 
         async def fake_create(**kwargs):
             model = kwargs.get("model", "")
-            if model == "llama-3.3-70b-versatile":
-                raise Exception("429 RateLimitError on llama-3.3-70b-versatile")
-            elif model == "llama-3.1-8b-instant":
+            if model == "openai/gpt-oss-120b":
+                raise Exception("429 RateLimitError on openai/gpt-oss-120b")
+            elif model == "openai/gpt-oss-20b":
                 valid_json = json.dumps(
                     [
                         {
@@ -191,6 +191,8 @@ class TestStreamingModelFailover:
         with (
             patch("app.services.ai.check_and_track_groq_limits", new_callable=AsyncMock),
             patch("app.services.ai._get_groq_client", return_value=mock_groq_client),
+            patch("app.services.ai._get_gemini_client", return_value=None),
+            patch("app.services.ai._get_nvidia_client", return_value=None),
             patch("app.services.ai._get_openrouter_client", return_value=None),
             patch("app.services.ai.cache.get", new_callable=AsyncMock, return_value=None),
             patch("app.services.ai.cache.put", new_callable=AsyncMock),
@@ -216,7 +218,7 @@ class TestStreamingModelFailover:
                     break
 
         assert done_event is not None
-        assert done_event.get("model_used") == "llama-3.1-8b-instant"
+        assert done_event.get("model_used") == "openai/gpt-oss-20b"
         assert "blocks" in done_event
         assert done_event["blocks"][0]["code_snippet"] == "def add(a, b): return a + b"
 
@@ -235,9 +237,9 @@ class TestStreamingModelFailover:
 
         async def fake_create(**kwargs):
             model = kwargs.get("model", "")
-            if model == "llama-3.3-70b-versatile":
+            if model == "openai/gpt-oss-120b":
                 raise Exception("500 Internal Server Error on primary LLM")
-            elif model == "llama-3.1-8b-instant":
+            elif model == "openai/gpt-oss-20b":
                 valid_json = json.dumps(
                     [
                         {
@@ -262,6 +264,8 @@ class TestStreamingModelFailover:
         with (
             patch("app.services.ai.check_and_track_groq_limits", new_callable=AsyncMock),
             patch("app.services.ai._get_groq_client", return_value=mock_groq_client),
+            patch("app.services.ai._get_gemini_client", return_value=None),
+            patch("app.services.ai._get_nvidia_client", return_value=None),
             patch("app.services.ai._get_openrouter_client", return_value=None),
             patch("app.services.ai.cache.get", new_callable=AsyncMock, return_value=None),
             patch("app.services.ai.cache.put", new_callable=AsyncMock),
@@ -287,6 +291,6 @@ class TestStreamingModelFailover:
                     break
 
         assert done_event is not None
-        assert done_event.get("model_used") == "llama-3.1-8b-instant"
+        assert done_event.get("model_used") == "openai/gpt-oss-20b"
         assert "blocks" in done_event
         assert done_event["blocks"][0]["code_snippet"] == "const add = (a, b) => a + b;"

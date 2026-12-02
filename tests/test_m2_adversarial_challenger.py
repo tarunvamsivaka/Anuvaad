@@ -363,4 +363,4 @@ class TestModelFailoverResilience:
             # Check that streaming succeeded and returned done: True with blocks
             done_event = [e for e in events if '"done": true' in e.lower() or '"done": True' in e]
             assert len(done_event) > 0
-            assert "llama-3.1-8b-instant" in done_event[-1]
+            assert "openai/gpt-oss-20b" in done_event[-1]
