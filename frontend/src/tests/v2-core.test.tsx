@@ -7,6 +7,7 @@ import { LanguageSelectPill } from "@/components/LanguageSelectPill";
 import { StagedProgressBanner, EXPLAIN_STAGES, SYNC_STAGES } from "@/components/StagedProgressBanner";
 import { BrandMark } from "@/components/BrandMark";
 import StudioPage from "@/app/dashboard/translate/page";
+import SharedTranslationClient from "@/app/share/[id]/ShareClient";
 
 vi.mock("@/lib/auth-context", () => ({
   useAuth: () => ({ user: null, session: null, loading: false }),
@@ -192,5 +193,84 @@ describe("explainCodeToEnglish session cache", () => {
 
     vi.unstubAllGlobals();
     translateApi.clearTranslateSessionCache();
+  });
+
+  it("separates auth vs anon cache keys and formats FastAPI array-422 errors", async () => {
+    translateApi.clearTranslateSessionCache();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          plain_english: "Anon explanation.",
+          blocks: [{ id: "b1", code_snippet: "x = 1", english_translation: "Sets x to 1." }],
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          plain_english: "Auth explanation.",
+          blocks: [{ id: "b1", code_snippet: "x = 1", english_translation: "Sets x to 1." }],
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        json: async () => ({
+          detail: [{ loc: ["body", "raw_code"], msg: "String should have at most 50000 characters" }],
+        }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await translateApi.explainCodeToEnglish({
+      rawCode: "x = 1",
+      language: "python",
+      tone: "simple",
+      accessToken: null,
+    });
+    await translateApi.explainCodeToEnglish({
+      rawCode: "x = 1",
+      language: "python",
+      tone: "simple",
+      accessToken: "jwt-token-123",
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    await expect(
+      translateApi.explainCodeToEnglish({
+        rawCode: "x = 2",
+        language: "python",
+        tone: "simple",
+      })
+    ).rejects.toThrow("String should have at most 50000 characters");
+
+    vi.unstubAllGlobals();
+    translateApi.clearTranslateSessionCache();
+  });
+});
+
+describe("SharedTranslationClient (/share/[id])", () => {
+  it("renders actual code and plain-English steps from result_blocks", () => {
+    render(
+      <SharedTranslationClient
+        id="share-123"
+        initialItem={{
+          id: "share-123",
+          source_language: "python",
+          input_preview: "[ZDR-PROTECTED: 12 chars | python]",
+          result_blocks: [
+            {
+              id: "b1",
+              code_snippet: "print('hi')",
+              english_translation: "Shows hi on screen.",
+            },
+          ],
+        }}
+      />
+    );
+
+    expect(screen.getByText("print('hi')")).toBeInTheDocument();
+    expect(screen.getByText("Shows hi on screen.")).toBeInTheDocument();
+    expect(screen.queryByText(/ZDR-PROTECTED/)).not.toBeInTheDocument();
   });
 });

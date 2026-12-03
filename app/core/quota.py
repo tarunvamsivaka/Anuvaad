@@ -1,3 +1,4 @@
+import hashlib
 import os
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -97,6 +98,12 @@ async def check_and_track_groq_limits(prompt_text: str, expected_output_tokens: 
         )
 
 
+def _redact_email(email: str | None) -> str:
+    if not email:
+        return "anon"
+    return hashlib.sha256(email.strip().lower().encode("utf-8")).hexdigest()[:10]
+
+
 async def save_translation_background(
     user_email: str,
     mode: str,
@@ -161,7 +168,12 @@ async def save_translation_background(
             # prune_oldest() uses 2 SQL statements (SELECT cutoff + DELETE); no O(N) REST loop
             await translation_repo.prune_oldest(user_email, is_pro)
             pruned_count = (current_count + 1) - limit
-            logger.info(f"Pruned {pruned_count} oldest translation history rows for {user_email} (limit={limit}).")
+            logger.info(
+                "Pruned %s oldest translation history rows for user=%s (limit=%s).",
+                pruned_count,
+                _redact_email(user_email),
+                limit,
+            )
 
         # Save new record via ORM (replaces supabase_request POST + get_history_columns guard)
         await translation_repo.save(
@@ -180,7 +192,7 @@ async def save_translation_background(
         )
 
         # Invalidate stats and history caches
-        await cache.delete(f"user_stats:{user_email}")
+        await cache.delete_prefix(f"user_stats:{user_email}")
         await cache.delete_prefix(f"user_history:{user_email}")
 
         # ── Welcome email for first-time users + Milestone email check ──
@@ -191,7 +203,7 @@ async def save_translation_background(
             elif total_count in (10, 100, 500):
                 email_service.send_translation_milestone(user_email, total_count)
         except Exception as milestone_err:
-            logger.warning(f"Welcome/milestone email check failed: {milestone_err}")
+            logger.warning("Welcome/milestone email check failed (%s)", type(milestone_err).__name__)
     except Exception as e:
         logger.warning("Failed to save translation history in background (%s)", type(e).__name__)
 
@@ -279,7 +291,7 @@ async def deduct_credit(email: str) -> bool:
             await session.commit()
             return (result.rowcount or 0) > 0
         except Exception as e:
-            logger.error(f"deduct_credit failed for {email}: {e}")
+            logger.error("deduct_credit failed for user=%s (%s)", _redact_email(email), type(e).__name__)
             await session.rollback()
             return False
 
@@ -341,7 +353,7 @@ async def get_active_protection_mode() -> str:
         if ratio >= 0.60:
             return "CAUTION"
     except Exception as e:
-        logger.error(f"Error calculating protection mode: {e}")
+        logger.error("Error calculating protection mode (%s)", type(e).__name__)
 
     return "NORMAL"
 
@@ -371,15 +383,17 @@ async def enforce_quotas_and_protection(
     # Production requests must be explicitly authorized for external processing.
     # Tests retain their isolated behavior without weakening deployed environments.
     if os.getenv("TESTING") != "true":
+        has_header_consent = request.headers.get("X-Anuvaad-Cloud-Consent", "").lower() == "true"
         if email:
-            from app.repositories.privacy import get_preferences
+            if not has_header_consent:
+                from app.repositories.privacy import get_preferences
 
-            if not (await get_preferences(email))["cloud_processing"]:
-                raise HTTPException(
-                    status_code=403,
-                    detail="Cloud processing requires explicit consent in Privacy settings.",
-                )
-        elif request.headers.get("X-Anuvaad-Cloud-Consent", "").lower() != "true":
+                if not (await get_preferences(email))["cloud_processing"]:
+                    raise HTTPException(
+                        status_code=403,
+                        detail="Cloud processing requires explicit consent in Privacy settings.",
+                    )
+        elif not has_header_consent:
             raise HTTPException(
                 status_code=403,
                 detail="Cloud processing requires explicit consent.",

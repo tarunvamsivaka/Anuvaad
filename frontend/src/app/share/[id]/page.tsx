@@ -1,29 +1,21 @@
 /**
  * frontend/src/app/share/[id]/page.tsx
  *
- * ADD-02 (UX): Converted from client-rendered to server-rendered for Open Graph support.
- * generateMetadata fetches the shared item server-side so social media crawlers
- * (Twitter, Slack, LinkedIn) can read the og:title / og:description meta tags.
- * The interactive Monaco editor part still uses a client component.
+ * Server-rendered Open Graph + initial data loader for shared explanations.
  */
 import type { Metadata } from "next";
-import SharedTranslationClient from "./ShareClient";
+import SharedTranslationClient, { type SharedItem } from "./ShareClient";
 
-// INTENTIONAL EXCEPTION: This is a Next.js Server Component (generateMetadata
-// runs on the Node.js server at SSR/ISR time, not in the browser). Next.js
-// proxy rewrites (next.config.ts) are client/edge rewrites and do NOT apply
-// to server-side fetch() calls. We must therefore call the backend directly
-// via API_URL (a server-only env var, not exposed to the client). The
-// interactive client portion (ShareClient.tsx) uses the proxy correctly.
+// INTENTIONAL EXCEPTION: Next.js proxy rewrites do not apply to server-side fetch().
 const API_URL = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-async function fetchSharedItem(id: string): Promise<Record<string, unknown> | null> {
+async function fetchSharedItem(id: string): Promise<SharedItem | null> {
   try {
-    const res = await fetch(`${API_URL}/api/v1/share/${id}`, {
-      next: { revalidate: 60 }, // cache for 60 s then re-validate
+    const res = await fetch(`${API_URL}/api/v1/share/${encodeURIComponent(id)}`, {
+      next: { revalidate: 60 },
     });
     if (!res.ok) return null;
-    return res.json();
+    return (await res.json()) as SharedItem;
   } catch {
     return null;
   }
@@ -39,20 +31,20 @@ export async function generateMetadata({
 
   if (!item) {
     return {
-      title: "Shared Translation | Anuvaad",
+      title: "Shared Translation",
       description: "View a code translation shared with Anuvaad AI.",
     };
   }
 
-  const src = (item.source_language as string) ?? "Code";
-  const tgt = (item.target_language as string) ?? "English";
+  const src = item.source_language ?? "Code";
+  const tgt = item.target_language ?? "English";
   return {
-    title: `${src} → ${tgt} | Anuvaad`,
+    title: `${src} → ${tgt}`,
     description: `A ${src} to ${tgt} code translation shared with Anuvaad AI.`,
     openGraph: {
       title: `Code Translation: ${src} → ${tgt}`,
       description: `A ${src} to ${tgt} code translation shared with Anuvaad AI.`,
-      url: `${process.env.NEXT_PUBLIC_FRONTEND_URL ?? "https://getanuvaad.vercel.app"}/share/${id}`,
+      url: `${process.env.NEXT_PUBLIC_FRONTEND_URL ?? "https://getanuvaad.vercel.app"}/share/${encodeURIComponent(id)}`,
       siteName: "Anuvaad",
       type: "article",
     },
@@ -70,5 +62,6 @@ export default async function SharedTranslationPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  return <SharedTranslationClient id={id} />;
+  const initialItem = await fetchSharedItem(id);
+  return <SharedTranslationClient id={id} initialItem={initialItem} />;
 }

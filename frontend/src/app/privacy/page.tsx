@@ -5,7 +5,7 @@ import { BrandMark } from "@/components/BrandMark";
 export const dynamic = "force-static";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy — Anuvaad",
+  title: "Privacy Policy",
   description: "How Anuvaad handles your data, what we collect, and your rights.",
 };
 

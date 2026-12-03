@@ -11,15 +11,15 @@
   <path
     d="M24.8 26.8L18.4 32.5L24.8 38.2"
     stroke="#18181B"
-    strokeWidth="4.2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
+    stroke-width="4.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
   />
   <circle cx="42.4" cy="30.2" r="4.3" fill="#C25934" />
   <path
     d="M46.6 30.5C46.6 35.1 44.2 38.6 39.8 39.9"
     stroke="#C25934"
-    strokeWidth="3.6"
-    strokeLinecap="round"
+    stroke-width="3.6"
+    stroke-linecap="round"
   />
 </svg>

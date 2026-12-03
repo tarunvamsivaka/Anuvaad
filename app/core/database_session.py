@@ -88,11 +88,17 @@ elif _DB_URL.startswith("sqlite"):
 # In development the full configurable pool is used.
 _engine_kwargs: dict = {"echo": False, "pool_pre_ping": True}
 if not _is_sqlite:
-    _use_pgbouncer = IS_PRODUCTION and DATABASE_POOL_URL and DATABASE_POOL_URL != DATABASE_URL
+    _db_url_lower = _DB_URL.lower()
+    _use_pgbouncer = IS_PRODUCTION and (
+        bool(DATABASE_POOL_URL)
+        or ":6543" in _db_url_lower
+        or "pgbouncer" in _db_url_lower
+        or "pooler.supabase.com" in _db_url_lower
+    )
     if _use_pgbouncer:
-        # PgBouncer transaction-mode: one connection per Gunicorn worker
-        _engine_kwargs["pool_size"] = 1
-        _engine_kwargs["max_overflow"] = 0
+        # PgBouncer transaction-mode: small pool so concurrent /history queries do not serialize
+        _engine_kwargs["pool_size"] = int(os.getenv("DB_POOL_SIZE", "3"))
+        _engine_kwargs["max_overflow"] = int(os.getenv("DB_MAX_OVERFLOW", "2"))
         _engine_kwargs["pool_timeout"] = 30.0
         _engine_kwargs["pool_recycle"] = int(os.getenv("DB_POOL_RECYCLE", "300"))
         # Disable prepared statement caching for PgBouncer transaction pooler

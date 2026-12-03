@@ -28,6 +28,7 @@ from app.services.ai import (
     get_completion,
     normalize_blocks,
 )
+from app.services.ai.caching import _clean_json_response
 
 from .dependencies import dispatch_history as _dispatch_history
 from .dependencies import sanitise_input, validate_code_input
@@ -146,7 +147,7 @@ async def function_generate_from_english(
             ephemeral=is_ephemeral,
             user_llm_key=user_llm_key,
         )
-        raw = json.loads(response_text)
+        raw = _parse_sync_response(response_text)
         result = normalize_blocks(raw, model_used=model_used, tier=tier)
         generated_code = "\n".join(block.get("code_snippet", "") for block in result if isinstance(block, dict))
         await _require_valid_generated_code(generated_code, payload.language)
@@ -315,7 +316,7 @@ async def function_sync_english_to_code(
             ephemeral=is_ephemeral,
         )
 
-        raw = json.loads(response_text)
+        raw = _parse_sync_response(response_text)
         updated_code = raw.get("updated_code", "")
         raw_blocks = raw.get("blocks", [])
 
@@ -374,6 +375,29 @@ async def function_sync_english_to_code(
         raise HTTPException(status_code=500, detail="Synchronization failed. Please try again.")
 
 
+def _parse_sync_response(response_text: str) -> dict | list:
+    """Safely parse fenced or prose-wrapped JSON returned by fallback providers."""
+    import re
+
+    cleaned = _clean_json_response(response_text or "")
+    candidates = [cleaned]
+    obj_match = re.search(r"\{[\s\S]*\}", cleaned)
+    if obj_match:
+        candidates.append(obj_match.group(0))
+    arr_match = re.search(r"\[[\s\S]*\]", cleaned)
+    if arr_match:
+        candidates.append(arr_match.group(0))
+
+    for candidate in candidates:
+        try:
+            parsed = json.loads(candidate)
+            if isinstance(parsed, (dict, list)):
+                return parsed
+        except (json.JSONDecodeError, TypeError, ValueError):
+            continue
+    raise ValueError("Sync response did not contain a valid JSON object or array.")
+
+
 @router.post("/translate/sync", dependencies=[Depends(rate_limiter(20, 60))])
 async def translate_sync_v2(
     request: Request,
@@ -416,7 +440,7 @@ async def translate_sync_v2(
             temperature=0.1,
         )
 
-        raw = json.loads(response_text)
+        raw = _parse_sync_response(response_text)
         updated_code = raw.get("updated_code", "")
         raw_blocks = raw.get("blocks", [])
         normalized_blocks = normalize_blocks(raw_blocks, model_used=model_used, tier="free")

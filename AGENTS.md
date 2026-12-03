@@ -29,7 +29,7 @@ Anuvaad V2 is a **lightweight, calm, 3-page editorial web app** for kids (8–15
    - Order in `app/services/ai/completion.py` & `streaming.py`:
      1. Groq (`openai/gpt-oss-120b` → `openai/gpt-oss-20b`)
      2. Google Gemini (`gemini-2.5-flash`)
-     3. NVIDIA NIM (`meta/llama-3.1-8b-instruct` via `https://integrate.api.nvidia.com/v1`)
+     3. NVIDIA NIM (`nvidia/nemotron-3-super-120b-a12b` via `https://integrate.api.nvidia.com/v1`)
      4. OpenRouter (`openrouter/free`)
    - Provider HTTP errors (`401`/`403`/`404`/`410`/`429`/`5xx`) must log a warning and fall through cleanly to the next provider.
 

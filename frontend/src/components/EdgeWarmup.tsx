@@ -16,11 +16,8 @@ export function triggerWarmupIfStale(): void {
   lastWarmupAt = now;
 
   try {
-    const apiBase = process.env.NEXT_PUBLIC_API_URL || "";
-    fetch(`${apiBase}/api/v1/health`, {
+    fetch("/api/v1/health", {
       method: "HEAD",
-      mode: "cors",
-      credentials: "omit",
       cache: "no-store",
     }).catch(() => {
       // Silent swallow — non-critical edge pre-warm

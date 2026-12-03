@@ -75,7 +75,8 @@ def test_cryptographic_audit_receipt_verification():
     assert tampered is False
 
 
-def test_api_audit_verify_endpoint():
+def test_api_audit_verify_endpoint(monkeypatch):
+    monkeypatch.setenv("ENABLE_ENTERPRISE_ROUTERS", "true")
     receipt = generate_audit_receipt(
         user_id="client@bank.org",
         code="IDENTIFICATION DIVISION. PROGRAM-ID. HELLO.",
@@ -95,7 +96,8 @@ def test_api_audit_verify_endpoint():
     assert data["retention_policy"] == "RAM_ONLY_EPHEMERAL"
 
 
-def test_api_equivalence_evaluate_endpoint():
+def test_api_equivalence_evaluate_endpoint(monkeypatch):
+    monkeypatch.setenv("ENABLE_ENTERPRISE_ROUTERS", "true")
     src = "def square(n: int) -> int:\n    return n * n\n"
     tgt = "package main\n\nfunc square(n int) int {\n    return n * n\n}\n"
 

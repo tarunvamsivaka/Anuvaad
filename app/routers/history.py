@@ -184,7 +184,7 @@ async def delete_history_item(item_id: str, email: str = Depends(get_user_email)
     if not deleted:
         raise HTTPException(status_code=404, detail="History item not found or not owned")
 
-    await cache.delete(f"user_stats:{email}")
+    await cache.delete_prefix(f"user_stats:{email}")
     await cache.delete_prefix(f"user_history:{email}")
     return {"status": "success"}
 
@@ -197,7 +197,7 @@ async def delete_all_history(email: str = Depends(get_user_email)):
     except Exception as exc:
         logger.error("Failed to delete all translation history (%s)", type(exc).__name__)
         raise HTTPException(status_code=500, detail="Failed to delete translation history.") from exc
-    await cache.delete(f"user_stats:{email}")
+    await cache.delete_prefix(f"user_stats:{email}")
     await cache.delete_prefix(f"user_history:{email}")
     return {"status": "success", "deleted_count": deleted_count}
 
@@ -273,6 +273,7 @@ async def get_shared_item(item_id: str):
         "target_language": item.get("target_language"),
         "input_preview": item.get("input_preview"),
         "result_blocks": blocks,
+        "blocks": blocks,
         "model_used": item.get("model_used") or "standard",
         "created_at": item.get("created_at"),
         "share_expires_at": share_expires_at,
@@ -385,7 +386,7 @@ async def delete_account(email: str = Depends(get_user_email)):
                 raise
 
         await cache.delete(f"user_pro_status:{email}")
-        await cache.delete(f"user_stats:{email}")
+        await cache.delete_prefix(f"user_stats:{email}")
         await cache.delete(f"user_workspaces:{email}")
         await cache.delete_prefix(f"user_history:{email}")
         logger.info(

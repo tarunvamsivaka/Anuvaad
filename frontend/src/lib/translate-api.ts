@@ -54,13 +54,36 @@ export function clearTranslateSessionCache(): void {
   explainSessionCache.clear();
 }
 
+function extractApiErrorMessage(err: unknown, fallback: string): string {
+  const detail = (err as { detail?: unknown } | null)?.detail;
+  if (typeof detail === "string" && detail.trim()) return detail;
+  if (Array.isArray(detail) && detail.length > 0) {
+    const msgs = detail
+      .map((item) => {
+        if (typeof item === "string") return item;
+        if (item && typeof item === "object" && "msg" in item) {
+          return String((item as { msg: unknown }).msg);
+        }
+        return "";
+      })
+      .filter(Boolean);
+    if (msgs.length > 0) return msgs.join("; ");
+  }
+  if (detail && typeof detail === "object" && "detail" in detail) {
+    const nested = (detail as { detail?: unknown }).detail;
+    if (typeof nested === "string" && nested.trim()) return nested;
+  }
+  return fallback;
+}
+
 export async function explainCodeToEnglish(params: {
   rawCode: string;
   language: string;
   tone: ToneMode;
   accessToken?: string | null;
 }): Promise<ExplainCodeResult> {
-  const cacheKey = `${params.language}:${params.tone}:${params.rawCode.trim()}`;
+  const authScope = params.accessToken ? "auth" : "anon";
+  const cacheKey = `${authScope}:${params.language}:${params.tone}:${params.rawCode.trim()}`;
   const cached = explainSessionCache.get(cacheKey);
   if (cached) {
     // Refresh LRU order
@@ -81,11 +104,9 @@ export async function explainCodeToEnglish(params: {
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    const message =
-      typeof err?.detail === "string"
-        ? err.detail
-        : err?.detail?.detail || "Could not explain this code right now. Please try again.";
-    throw new Error(message);
+    throw new Error(
+      extractApiErrorMessage(err, "Could not explain this code right now. Please try again.")
+    );
   }
 
   const data: ExplainCodeResult = await res.json();
@@ -119,11 +140,9 @@ export async function syncEnglishToCode(params: {
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    const message =
-      typeof err?.detail === "string"
-        ? err.detail
-        : err?.detail?.detail || "Could not update the code right now. Please try again.";
-    throw new Error(message);
+    throw new Error(
+      extractApiErrorMessage(err, "Could not update the code right now. Please try again.")
+    );
   }
 
   return res.json();

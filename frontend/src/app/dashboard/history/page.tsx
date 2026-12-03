@@ -145,11 +145,18 @@ export default function SavedHistoryPage() {
         body: JSON.stringify({ is_public: true }),
       });
       if (!res.ok) throw new Error("Share failed");
-      const shareUrl = `${window.location.origin}/share/${id}`;
+    } catch {
+      toast.error("Could not create a share link right now.");
+      setSharingId(null);
+      return;
+    }
+
+    const shareUrl = `${window.location.origin}/share/${encodeURIComponent(id)}`;
+    try {
       await navigator.clipboard.writeText(shareUrl);
       toast.success("Share link copied!");
     } catch {
-      toast.error("Could not create a share link right now.");
+      toast.success(`Share enabled: ${shareUrl}`);
     } finally {
       setSharingId(null);
     }

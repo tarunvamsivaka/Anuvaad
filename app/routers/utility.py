@@ -798,15 +798,12 @@ async def cron_prune_database(request: Request):
 
     auth_header = request.headers.get("Authorization", "")
     cron_header = request.headers.get("X-Cron-Secret", "")
-    query_secret = request.query_params.get("secret", "")
 
     token = ""
     if auth_header.startswith("Bearer "):
         token = auth_header[7:]
     elif cron_header:
         token = cron_header
-    elif query_secret:
-        token = query_secret
 
     if not CRON_SECRET:
         raise HTTPException(
@@ -821,9 +818,15 @@ async def cron_prune_database(request: Request):
     return JSONResponse(content={"success": True, "details": result})
 
 
+def _require_enterprise_routers_enabled() -> None:
+    if os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() not in ("true", "1", "yes"):
+        raise HTTPException(status_code=404, detail="Not Found")
+
+
 @router.post("/audit/verify", dependencies=[Depends(rate_limiter(30, 60))])
 async def verify_audit_receipt_endpoint(payload: dict):
     """Verify cryptographic Zero Code Retention (ZDR) receipt."""
+    _require_enterprise_routers_enabled()
     from app.core.audit import verify_audit_receipt
 
     user_id = str(payload.get("user_id", ""))
@@ -855,6 +858,7 @@ async def verify_audit_receipt_endpoint(payload: dict):
 
 @router.post("/equivalence/evaluate", dependencies=[Depends(rate_limiter(15, 60))])
 async def evaluate_code_equivalence_endpoint(payload: dict):
+    _require_enterprise_routers_enabled()
     from app.services.verification.equivalence_harness import EquivalenceHarness
 
     source_code = str(payload.get("source_code", ""))

@@ -220,8 +220,9 @@ class RedisCache:
 
         # Two-Tier L1/L2: in-memory L1 TTLCache (maxsize=512, ttl=600)
         self.l1 = TTLCache(maxsize=512, ttl=600.0)
-        # Fallback: in-memory LRU
+        # Fallback: in-memory LRU for cached values, plus dedicated rate-limit fallback store
         self.fallback = LRUCache()
+        self.rate_limit_fallback = LRUCache(max_size=10000)
 
         if self.client:
             logger.info(f"Redis cache initialized (backend: {self._backend})")
@@ -319,39 +320,40 @@ class RedisCache:
                     cursor, keys = await self.client.scan(cursor, match=f"{prefix}*", count=100)
                     if keys:
                         await self.client.delete(*keys)
-                    if cursor == 0:
+                    if int(cursor) == 0:
                         break
             except Exception as e:
-                logger.error(f"Redis delete_prefix SCAN error: {e}")
+                logger.error("Redis delete_prefix SCAN error (%s)", type(e).__name__)
         # Always clean the in-memory fallback too
         to_del = [k for k in list(self.fallback.cache.keys()) if k.startswith(prefix)]
         for k in to_del:
             del self.fallback.cache[k]
 
+    def _incr_fallback_counter(self, key: str, amount: int, window: int) -> int:
+        existing = self.rate_limit_fallback.cache.get(key)
+        now = time.monotonic()
+        if existing is not None:
+            val, expires_at = existing
+            if expires_at is None or now <= expires_at:
+                new_val = int(val) + amount
+                self.rate_limit_fallback.cache[key] = (new_val, expires_at)
+                self.rate_limit_fallback.cache.move_to_end(key)
+                return new_val
+            del self.rate_limit_fallback.cache[key]
+        self.rate_limit_fallback.set(key, amount, window)
+        return amount
+
     async def incr_rate_limit(self, key: str, window: int) -> int:
-        """Atomically increment a rate-limit counter and set TTL via pipeline.
-        Uses Redis pipeline so INCR and EXPIRE are sent in one round-trip.
-        On Redis error, always falls through to the in-memory fallback (never returns None).
-        """
+        """Atomically increment a rate-limit counter and set TTL only on first hit."""
         if self.client:
             try:
-                pipe = self.client.pipeline()
-                pipe.incr(key)
-                pipe.expire(key, window)
-                if hasattr(pipe, "exec"):
-                    results = await pipe.exec()
-                else:
-                    results = await pipe.execute()
-                return int(results[0])
+                count = int(await self.client.incr(key))
+                if count == 1:
+                    await self.client.expire(key, window)
+                return count
             except Exception as e:
-                logger.error(f"Redis incr error: {e}")
-        # IMPORTANT: always return in-memory fallback — never None.
-        # Returning None would cause TypeError in rate_limit_middleware (count > limit).
-        val = self.fallback.get(key) or 0
-        val += 1
-        self.fallback.set(key, val, window)
-        self.l1.set(key, val, min(float(window), 600.0))
-        return val
+                logger.error("Redis incr error (%s)", type(e).__name__)
+        return self._incr_fallback_counter(key, 1, window)
 
     async def set_int_max(self, key: str, value: int, ttl: int) -> int:
         """Reconcile an integer cache value monotonically to its DB authority."""
@@ -440,22 +442,27 @@ return {c1, c2}
         """
         if self.client:
             try:
-                results = await self.client.eval(
-                    self._DUAL_INCR_LUA,
-                    2,  # numkeys
-                    key1,
-                    key2,
-                    window,
-                    amount2,
-                )
+                if self._backend == "upstash":
+                    results = await self.client.eval(
+                        self._DUAL_INCR_LUA,
+                        keys=[key1, key2],
+                        args=[window, amount2],
+                    )
+                else:
+                    results = await self.client.eval(
+                        self._DUAL_INCR_LUA,
+                        2,  # numkeys
+                        key1,
+                        key2,
+                        window,
+                        amount2,
+                    )
                 return int(results[0]), int(results[1])
             except Exception as e:
-                logger.error(f"Redis incr_rate_limit_atomic error: {e}")
-        # In-memory fallback: replicate the Lua logic
-        v1 = (self.fallback.get(key1) or 0) + 1
-        self.fallback.set(key1, v1, window)
-        v2 = (self.fallback.get(key2) or 0) + amount2
-        self.fallback.set(key2, v2, window)
+                logger.error("Redis incr_rate_limit_atomic error (%s)", type(e).__name__)
+        # In-memory fallback: replicate the Lua logic without resetting TTL on existing windows
+        v1 = self._incr_fallback_counter(key1, 1, window)
+        v2 = self._incr_fallback_counter(key2, amount2, window)
         return v1, v2
 
     async def ping(self):

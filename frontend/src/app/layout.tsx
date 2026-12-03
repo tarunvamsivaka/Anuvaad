@@ -47,6 +47,7 @@ export const metadata: Metadata = {
   description:
     "Paste any code, read it in plain English, edit the English directly, and watch the code update automatically.",
   metadataBase: new URL(process.env.NEXT_PUBLIC_FRONTEND_URL || "https://getanuvaad.vercel.app"),
+  manifest: "/manifest.json",
   openGraph: {
     title: "Anuvaad — Understand any code in plain English",
     description:

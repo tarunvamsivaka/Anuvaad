@@ -65,33 +65,33 @@ export default async function proxy(request: NextRequest) {
       };
     }
   } else {
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          getAll() {
-            return request.cookies.getAll();
-          },
-          setAll(cookiesToSet) {
-            // Set cookies on the request (for downstream server components)
-            cookiesToSet.forEach(({ name, value }) =>
-              request.cookies.set(name, value)
-            );
-            // Recreate the response so it carries the updated request cookies
-            supabaseResponse = NextResponse.next({
-              request: { headers: request.headers },
-            });
-            // Set cookies on the response (for the browser)
-            cookiesToSet.forEach(({ name, value, options }) =>
-              supabaseResponse.cookies.set(name, value, options)
-            );
-          },
-        },
-      }
-    );
-
     try {
+      const supabase = createServerClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        {
+          cookies: {
+            getAll() {
+              return request.cookies.getAll();
+            },
+            setAll(cookiesToSet) {
+              // Set cookies on the request (for downstream server components)
+              cookiesToSet.forEach(({ name, value }) =>
+                request.cookies.set(name, value)
+              );
+              // Recreate the response so it carries the updated request cookies
+              supabaseResponse = NextResponse.next({
+                request: { headers: request.headers },
+              });
+              // Set cookies on the response (for the browser)
+              cookiesToSet.forEach(({ name, value, options }) =>
+                supabaseResponse.cookies.set(name, value, options)
+              );
+            },
+          },
+        }
+      );
+
       const {
         data: { user: supabaseUser },
       } = await supabase.auth.getUser();

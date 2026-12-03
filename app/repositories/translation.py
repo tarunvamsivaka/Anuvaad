@@ -7,6 +7,7 @@ Phase 5 (Arch#2.1): Typed SQLAlchemy queries replacing supabase_request() string
 
 from __future__ import annotations
 
+import hashlib
 import uuid
 from datetime import UTC, datetime
 
@@ -17,6 +18,12 @@ from app.core.config import HISTORY_LIMIT_FREE, HISTORY_LIMIT_PRO, logger
 from app.core.database_session import AsyncSessionLocal
 from app.core.history_encryption import decrypt_blocks, encrypt_blocks
 from app.models.db_models import TranslationHistory, Workspace, WorkspaceMember
+
+
+def _redact_email(email: str | None) -> str:
+    if not email:
+        return "anon"
+    return hashlib.sha256(email.strip().lower().encode("utf-8")).hexdigest()[:10]
 
 
 def _row_dict(row: TranslationHistory, *, decrypt: bool) -> dict:
@@ -108,7 +115,7 @@ async def get_history(
             rows = result.scalars().all()
             return [_row_dict(r, decrypt=True) for r in rows]
         except Exception as e:
-            logger.error(f"translation.get_history({email}): {e}")
+            logger.error("translation.get_history(user=%s): %s", _redact_email(email), type(e).__name__)
             return []
 
 
@@ -139,7 +146,7 @@ async def get_count_since(email: str, workspace_id: str | None = None, since: da
             result = await session.execute(query)
             return result.scalar() or 0
         except Exception as e:
-            logger.error(f"translation.get_count_since({email}): {e}")
+            logger.error("translation.get_count_since(user=%s): %s", _redact_email(email), type(e).__name__)
             return 0
 
 
@@ -186,7 +193,7 @@ async def save(
             await session.refresh(row)
             return _row_dict(row, decrypt=True)
         except Exception as e:
-            logger.error(f"translation.save({email}): {e}")
+            logger.error("translation.save(user=%s): %s", _redact_email(email), type(e).__name__)
             await session.rollback()
             return None
 
@@ -222,7 +229,7 @@ async def prune_oldest(email: str, is_pro: bool) -> None:
             )
             await session.commit()
         except Exception as e:
-            logger.error(f"translation.prune_oldest({email}): {e}")
+            logger.error("translation.prune_oldest(user=%s): %s", _redact_email(email), type(e).__name__)
             await session.rollback()
 
 
@@ -267,7 +274,7 @@ async def prune_anonymous_history(session: AsyncSession | None = None, days: int
         try:
             return await _execute(s)
         except Exception as e:
-            logger.error(f"translation.prune_anonymous_history({days}): {e}")
+            logger.error("translation.prune_anonymous_history(%s): %s", days, type(e).__name__)
             await s.rollback()
             return 0
 
@@ -301,7 +308,7 @@ async def get_by_id(item_id: str, email: str | None = None, *, decrypt_public: b
             )
             return _row_dict(row, decrypt=email is not None or public_share_is_live)
         except Exception as e:
-            logger.error(f"translation.get_by_id({item_id}): {e}")
+            logger.error("translation.get_by_id(%s): %s", item_id, type(e).__name__)
             return None
 
 
@@ -326,7 +333,7 @@ async def delete_by_id(item_id: str, email: str) -> bool:
             await session.commit()
             return deleted is not None
         except Exception as e:
-            logger.error(f"translation.delete_by_id({item_id}, {email}): {e}")
+            logger.error("translation.delete_by_id(%s, user=%s): %s", item_id, _redact_email(email), type(e).__name__)
             await session.rollback()
             return False
 
@@ -361,7 +368,7 @@ async def update_share_status(
             await session.commit()
             return updated is not None
         except Exception as e:
-            logger.error(f"translation.update_share_status({item_id}): {e}")
+            logger.error("translation.update_share_status(%s): %s", item_id, type(e).__name__)
             await session.rollback()
             return False
 
@@ -383,7 +390,7 @@ async def delete_all_for_user(email: str, *, raise_on_error: bool = False) -> in
             await session.commit()
             return len(deleted_rows)
         except Exception as e:
-            logger.error(f"translation.delete_all_for_user({email}): {e}")
+            logger.error("translation.delete_all_for_user(user=%s): %s", _redact_email(email), type(e).__name__)
             await session.rollback()
             if raise_on_error:
                 raise

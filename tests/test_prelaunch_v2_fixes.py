@@ -1,0 +1,218 @@
+"""Focused V2 pre-launch regression tests (P0/P1 audit remediations)."""
+
+from __future__ import annotations
+
+import asyncio
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
+import pytest
+from cryptography.fernet import Fernet
+from fastapi.testclient import TestClient
+
+from main import app
+
+
+@pytest.fixture
+def client():
+    with TestClient(app) as tc:
+        yield tc
+
+
+def test_share_endpoint_returns_both_result_blocks_and_blocks(client):
+    sample_blocks = [{"id": "b1", "code_snippet": "print('hi')", "english_translation": "Shows hi on screen."}]
+    fake_item = {
+        "id": "abc-123",
+        "mode": "Code → English",
+        "source_language": "python",
+        "target_language": "english",
+        "input_preview": "[ZDR-PROTECTED: 11 chars | python]",
+        "blocks": sample_blocks,
+        "is_public": True,
+        "share_expires_at": None,
+        "model_used": "Groq GPT-OSS 20B",
+        "created_at": "2026-12-03T10:00:00Z",
+    }
+
+    with patch(
+        "app.routers.history.translation_repo.get_by_id",
+        new_callable=AsyncMock,
+        return_value=fake_item,
+    ):
+        res = client.get("/api/v1/share/abc-123")
+
+    assert res.status_code == 200
+    data = res.json()
+    assert data["result_blocks"] == sample_blocks
+    assert data["blocks"] == sample_blocks
+
+
+def test_history_encryption_falls_back_to_config_keys(monkeypatch):
+    from app.core import config as app_config
+    from app.core import history_encryption
+
+    key = Fernet.generate_key().decode()
+    monkeypatch.delenv("HISTORY_ENCRYPTION_KEYS", raising=False)
+    monkeypatch.setattr(app_config, "HISTORY_ENCRYPTION_KEYS", key)
+    history_encryption._fernet_from_key_string.cache_clear()
+
+    payload = [{"id": "b1", "code_snippet": "x = 1", "english_translation": "Sets x to 1."}]
+    ciphertext = history_encryption.encrypt_blocks(payload)
+    assert history_encryption.decrypt_blocks(ciphertext) == payload
+
+
+def test_privacy_may_store_code_history_fails_closed_on_db_error(monkeypatch):
+    from app.repositories import privacy
+
+    monkeypatch.setenv("TESTING", "false")
+    with patch.object(privacy, "get_preferences", new_callable=AsyncMock, side_effect=RuntimeError("db down")):
+        allowed = asyncio.run(privacy.may_store_code_history("user@example.com"))
+    assert allowed is False
+
+
+def test_audit_and_equivalence_return_404_when_enterprise_routers_disabled(client, monkeypatch):
+    monkeypatch.setenv("ENABLE_ENTERPRISE_ROUTERS", "false")
+
+    res_audit = client.post(
+        "/api/v1/audit/verify",
+        json={"user_id": "u", "timestamp_utc": "t", "code_hash": "h", "audit_digest": "d"},
+    )
+    assert res_audit.status_code == 404
+
+    res_equiv = client.post(
+        "/api/v1/equivalence/evaluate",
+        json={"source_code": "x=1", "target_code": "x=1"},
+    )
+    assert res_equiv.status_code == 404
+
+
+def test_cron_prune_rejects_query_secret_and_accepts_header(client, monkeypatch):
+    import app.core.config as app_config
+    from app.core.cache import cache
+
+    cache.rate_limit_fallback.cache.clear()
+    monkeypatch.setattr(app_config, "CRON_SECRET", "top-secret-cron")
+
+    res_query = client.post("/api/v1/cron/prune?secret=top-secret-cron")
+    assert res_query.status_code == 401
+
+    with patch(
+        "app.queue.tasks.prune_database_footprint_async",
+        new_callable=AsyncMock,
+        return_value={"pruned": 0},
+    ):
+        res_header = client.post(
+            "/api/v1/cron/prune",
+            headers={"X-Cron-Secret": "top-secret-cron"},
+        )
+    assert res_header.status_code == 200
+    assert res_header.json()["success"] is True
+
+
+def test_translate_sync_parses_fenced_and_prose_wrapped_json(client):
+    fenced = 'Sure! Here is your update:\n```json\n{"updated_code": "x = 2\\nprint(x)", "blocks": [{"id": "b1", "code_snippet": "x = 2\\nprint(x)", "english_translation": "Sets x to 2 and prints it."}]}\n```'
+
+    with (
+        patch(
+            "app.routers.translate.english_to_code.get_completion",
+            new_callable=AsyncMock,
+            return_value=(fenced, "NVIDIA NIM"),
+        ),
+        patch(
+            "app.routers.translate.english_to_code._require_valid_generated_code",
+            new_callable=AsyncMock,
+            return_value=SimpleNamespace(structural_similarity=1.0, has_parse_errors_in_target=False, warnings=[]),
+        ),
+    ):
+        res = client.post(
+            "/api/v1/translate/sync",
+            json={
+                "original_code": "x = 1\nprint(x)",
+                "updated_english": "Set x to 2 and print it",
+                "language": "python",
+            },
+        )
+
+    assert res.status_code == 200
+    assert res.json()["updated_code"] == "x = 2\nprint(x)"
+
+
+def test_auth_jwks_unknown_kid_cooldown_and_empty_keys_preservation(monkeypatch):
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    from app.core import auth
+
+    private_key = ec.generate_private_key(ec.SECP256R1())
+    pub_key = private_key.public_key()
+
+    auth._jwks_cache.clear()
+    auth._jwks_cache["known-kid"] = pub_key
+    auth._jwks_fetched_at = 10**12  # fresh TTL
+    auth._jwks_last_unknown_kid_fetch = 0.0
+
+    fetch_count = 0
+
+    class FakeResp:
+        def __init__(self, payload):
+            self._payload = payload
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self._payload
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url):
+            nonlocal fetch_count
+            fetch_count += 1
+            return FakeResp({"keys": []})
+
+    monkeypatch.setattr(auth, "SUPABASE_URL", "https://example.supabase.co")
+    with patch("app.core.auth.httpx.AsyncClient", return_value=FakeClient()):
+        first = asyncio.run(auth._get_jwks_public_key("attacker-kid-1"))
+        second = asyncio.run(auth._get_jwks_public_key("attacker-kid-2"))
+
+    assert first is None
+    assert second is None
+    assert fetch_count == 1  # Cooldown blocked second unauthenticated unknown-kid fetch
+    assert "known-kid" in auth._jwks_cache  # Empty JWKS response preserved existing keys
+
+
+def test_cache_expire_only_on_first_hit_and_user_stats_prefix_invalidation():
+    from app.core.cache import RedisCache
+
+    rc = RedisCache()
+    calls = []
+
+    class FakeClient:
+        async def incr(self, key):
+            calls.append(("incr", key))
+            return 1 if len([c for c in calls if c[0] == "incr"]) == 1 else 2
+
+        async def expire(self, key, window):
+            calls.append(("expire", key, window))
+
+        async def scan(self, cursor, match=None, count=100):
+            calls.append(("scan", cursor, match))
+            return "0", ["user_stats:u@example.com:None"]
+
+        async def delete(self, *keys):
+            calls.append(("delete", keys))
+
+    rc.client = FakeClient()
+    rc._backend = "upstash"
+
+    c1 = asyncio.run(rc.incr_rate_limit("rl:k1", 60))
+    c2 = asyncio.run(rc.incr_rate_limit("rl:k1", 60))
+    assert (c1, c2) == (1, 2)
+    assert [c for c in calls if c[0] == "expire"] == [("expire", "rl:k1", 60)]
+
+    asyncio.run(rc.delete_prefix("user_stats:u@example.com"))
+    assert ("delete", ("user_stats:u@example.com:None",)) in calls

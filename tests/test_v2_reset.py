@@ -34,7 +34,7 @@ class TestPrivacyDefaults:
             "app.repositories.privacy.get_preferences", new_callable=AsyncMock, side_effect=RuntimeError("db down")
         ):
             allowed = await privacy.may_store_code_history("student@example.com")
-        assert allowed is True
+        assert allowed is False
 
         anon_allowed = await privacy.may_store_code_history("")
         assert anon_allowed is False

@@ -64,7 +64,7 @@ def test_alembic_single_head_and_no_branches():
 
     heads = script.get_heads()
     assert len(heads) == 1, f"Expected exactly 1 head, found {len(heads)}: {heads}"
-    assert heads[0] == "019_daily_usage_counters"
+    assert heads[0] == "020_reconcile_v2_schema_drift"
 
     bases = script.get_bases()
     assert len(bases) == 1, f"Expected exactly 1 base, found {len(bases)}: {bases}"
@@ -77,6 +77,7 @@ def test_alembic_linear_dag_traversal():
     script = ScriptDirectory.from_config(config)
 
     expected_chain = [
+        "020_reconcile_v2_schema_drift",
         "019_daily_usage_counters",
         "018_public_translation_count",
         "017_privacy_history",

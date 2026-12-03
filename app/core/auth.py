@@ -49,7 +49,9 @@ from app.repositories import subscription as subscription_repo
 # ---------------------------------------------------------------------------
 _jwks_cache: dict[str, Any] = {}  # kid → public key object
 _jwks_fetched_at: float = 0.0
+_jwks_last_unknown_kid_fetch: float = 0.0
 _JWKS_TTL = 3600.0  # re-fetch at most once per hour
+_JWKS_UNKNOWN_KID_COOLDOWN = 60.0  # rate-limit unknown-kid JWKS fetches
 _jwks_lock = threading.Lock()
 # SEC-01: asyncio.Lock() created once at import time, before any request arrives.
 # Python 3.10+ makes asyncio.Lock loop-agnostic - safe to initialize at module level.
@@ -59,22 +61,23 @@ _jwks_async_lock: asyncio.Lock = asyncio.Lock()
 
 async def _get_jwks_public_key(kid: str | None) -> Any | None:
     """Fetch and cache Supabase JWKS public keys for ES256/RS256 tokens in a thread-safe manner (BE-08)."""
-    global _jwks_fetched_at
+    global _jwks_fetched_at, _jwks_last_unknown_kid_fetch
 
     now = time.monotonic()
-    refresh_required = (
-        not _jwks_cache or (now - _jwks_fetched_at) > _JWKS_TTL or (kid is not None and kid not in _jwks_cache)
-    )
+    unknown_kid = kid is not None and kid not in _jwks_cache
+    unknown_kid_due = unknown_kid and (now - _jwks_last_unknown_kid_fetch) > _JWKS_UNKNOWN_KID_COOLDOWN
+    refresh_required = not _jwks_cache or (now - _jwks_fetched_at) > _JWKS_TTL or unknown_kid_due
     if refresh_required:
         async with _jwks_async_lock:
-            refresh_required = (
-                not _jwks_cache
-                or (time.monotonic() - _jwks_fetched_at) > _JWKS_TTL
-                or (kid is not None and kid not in _jwks_cache)
-            )
+            now_locked = time.monotonic()
+            unknown_kid = kid is not None and kid not in _jwks_cache
+            unknown_kid_due = unknown_kid and (now_locked - _jwks_last_unknown_kid_fetch) > _JWKS_UNKNOWN_KID_COOLDOWN
+            refresh_required = not _jwks_cache or (now_locked - _jwks_fetched_at) > _JWKS_TTL or unknown_kid_due
             if refresh_required:
                 if not SUPABASE_URL:
                     return None
+                if unknown_kid:
+                    _jwks_last_unknown_kid_fetch = now_locked
                 jwks_url = f"{SUPABASE_URL.rstrip('/')}/auth/v1/.well-known/jwks.json"
                 try:
                     async with httpx.AsyncClient(timeout=5.0) as client:
@@ -82,8 +85,8 @@ async def _get_jwks_public_key(kid: str | None) -> Any | None:
                         resp.raise_for_status()
                         jwks = resp.json()
                 except Exception as exc:
-                    logger.warning(f"Failed to fetch Supabase JWKS: {exc}")
-                    return None
+                    logger.warning("Failed to fetch Supabase JWKS (%s)", type(exc).__name__)
+                    return _jwks_cache.get(kid) if kid else (next(iter(_jwks_cache.values())) if _jwks_cache else None)
 
                 new_cache: dict[str, Any] = {}
                 for key_data in jwks.get("keys", []):
@@ -95,11 +98,14 @@ async def _get_jwks_public_key(kid: str | None) -> Any | None:
                         elif kty == "RSA":
                             new_cache[key_kid] = RSAAlgorithm.from_jwk(key_data)
                     except Exception as exc:
-                        logger.warning(f"Failed to parse JWKS key kid={key_kid}: {exc}")
+                        logger.warning("Failed to parse JWKS key kid=%s (%s)", key_kid, type(exc).__name__)
 
-                _jwks_cache.clear()
-                _jwks_cache.update(new_cache)
-                _jwks_fetched_at = time.monotonic()
+                if new_cache:
+                    _jwks_cache.clear()
+                    _jwks_cache.update(new_cache)
+                    _jwks_fetched_at = time.monotonic()
+                elif not _jwks_cache:
+                    logger.warning("Supabase JWKS response contained no usable keys")
 
     if kid:
         return _jwks_cache.get(kid)
@@ -141,7 +147,7 @@ async def _authenticate_jwt(token: str) -> str:
     try:
         if alg == "HS256":
             # ── Legacy HS256 path (fast, no outbound HTTP) ─────────────────
-            jwt_secret = os.environ.get("SUPABASE_JWT_SECRET") or SUPABASE_JWT_SECRET
+            jwt_secret = SUPABASE_JWT_SECRET or os.environ.get("SUPABASE_JWT_SECRET", "").strip().strip('"').strip("'")
             if not jwt_secret:
                 logger.warning(
                     "SUPABASE_JWT_SECRET is not set — HS256 JWT verification disabled. Set this env var in production."
@@ -165,12 +171,17 @@ async def _authenticate_jwt(token: str) -> str:
                     status_code=status.HTTP_401_UNAUTHORIZED,
                     detail="Unable to fetch Supabase public key for JWT verification",
                 )
+            decode_kwargs: dict[str, Any] = {
+                "algorithms": [alg],
+                "audience": "authenticated",
+                "options": {"require": ["exp", "email"]},
+            }
+            if SUPABASE_URL and SUPABASE_URL.startswith("https://"):
+                decode_kwargs["issuer"] = f"{SUPABASE_URL.rstrip('/')}/auth/v1"
             payload = jwt.decode(
                 token,
                 public_key,
-                algorithms=[alg],
-                audience="authenticated",
-                options={"require": ["exp", "email"]},
+                **decode_kwargs,
             )
         else:
             raise HTTPException(

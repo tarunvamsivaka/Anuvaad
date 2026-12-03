@@ -62,6 +62,9 @@ export default function StudioPage() {
         const parsed = JSON.parse(stored);
         if (typeof parsed.code === "string") setCode(parsed.code);
         if (typeof parsed.english === "string") setEnglish(parsed.english);
+        if (typeof parsed.language === "string" && parsed.language) {
+          setLanguageOverride(parsed.language);
+        }
         sessionStorage.removeItem("anuvaad_studio_load");
         return;
       }

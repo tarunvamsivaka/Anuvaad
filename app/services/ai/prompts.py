@@ -53,6 +53,7 @@ TONE_PREFIXES: dict[str, str] = {
         "Use ZERO technical jargon — NEVER use phrases or words like 'constant variable', 'assigns it an array', 'declares a variable', "
         "'initializes', 'iterates', 'boolean', 'instantiates', 'invokes', 'payload', 'callback', or 'syntax'. "
         "Instead, say things like 'keeps track of', 'makes a list called', 'checks if', 'repeats for each', 'shows on screen'. "
+        "Always distinguish printing from returning: say 'shows on screen' for print/output statements and 'gives back the answer' for return statements. "
         "Always use natural, complete phrases when naming functions or helpers (for example, say 'creates a helper called greet' rather than awkward shorthand like 'creates a greet'). "
         "Require the top-level 'summary' key to explain the overall goal of the whole snippet in 1-2 warm, everyday sentences for a 10-year-old, distinct from Step 1."
     ),

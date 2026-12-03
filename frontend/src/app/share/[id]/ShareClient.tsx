@@ -5,42 +5,67 @@ import Link from "next/link";
 import { Loader2, Code2, Sparkles } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 
-interface SharedItem {
-  id: string;
-  mode: string;
-  source_language: string;
-  target_language: string;
-  input_preview: string;
-  result_blocks: unknown;
-  model_used: string;
-  created_at: string;
-  blocks?: Array<{
-    id: string;
-    code_snippet: string;
-    english_translation: string;
-  }>;
+export interface SharedBlock {
+  id?: string;
+  code_snippet?: string;
+  english_translation?: string;
 }
 
-export default function SharedTranslationClient({ id }: { id: string }) {
-  const [item, setItem] = useState<SharedItem | null>(null);
-  const [loading, setLoading] = useState(true);
+export interface SharedItem {
+  id: string;
+  mode?: string;
+  source_language?: string;
+  target_language?: string;
+  input_preview?: string;
+  result_blocks?: SharedBlock[] | unknown;
+  blocks?: SharedBlock[] | unknown;
+  model_used?: string;
+  created_at?: string;
+}
+
+function normalizeSharedBlocks(item: SharedItem): SharedBlock[] {
+  if (Array.isArray(item.result_blocks)) return item.result_blocks as SharedBlock[];
+  if (Array.isArray(item.blocks)) return item.blocks as SharedBlock[];
+  return [];
+}
+
+export default function SharedTranslationClient({
+  id,
+  initialItem = null,
+}: {
+  id: string;
+  initialItem?: SharedItem | null;
+}) {
+  const [item, setItem] = useState<SharedItem | null>(initialItem);
+  const [loading, setLoading] = useState(!initialItem);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (initialItem || !id) {
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
     async function fetchShared() {
       try {
-        const res = await fetch(`/api/v1/share/${id}`);
+        const res = await fetch(`/api/v1/share/${encodeURIComponent(id)}`);
         if (!res.ok) throw new Error("Item not found or is not public");
-        const data = await res.json();
-        setItem(data);
+        const data = (await res.json()) as SharedItem;
+        if (!cancelled) setItem(data);
       } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : "Failed to load shared item");
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Failed to load shared item");
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
-    if (id) fetchShared();
-  }, [id]);
+    fetchShared();
+    return () => {
+      cancelled = true;
+    };
+  }, [id, initialItem]);
 
   if (loading) {
     return (
@@ -75,12 +100,13 @@ export default function SharedTranslationClient({ id }: { id: string }) {
     );
   }
 
+  const normalizedBlocks = normalizeSharedBlocks(item);
   const codeText =
-    item.blocks?.map((b) => b.code_snippet).filter(Boolean).join("\n") ||
+    normalizedBlocks.map((b) => b?.code_snippet || "").filter(Boolean).join("\n") ||
     item.input_preview ||
     "";
   const englishText =
-    item.blocks?.map((b) => b.english_translation).filter(Boolean).join("\n\n") || "";
+    normalizedBlocks.map((b) => b?.english_translation || "").filter(Boolean).join("\n\n") || "";
 
   return (
     <div className="min-h-screen flex flex-col">
