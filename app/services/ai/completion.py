@@ -195,8 +195,8 @@ async def get_completion(
         candidates.append(
             {
                 "client": gemini_client,
-                "model": "gemini-2.5-flash",
-                "name": "Google Gemini 2.5 Flash",
+                "model": "gemini-3.5-flash-lite",
+                "name": "Google Gemini 3.5 Flash-Lite",
                 "json_mode": True,
             }
         )
@@ -207,8 +207,8 @@ async def get_completion(
         candidates.append(
             {
                 "client": nvidia_client,
-                "model": "nvidia/nemotron-3-super-120b-a12b",
-                "name": "NVIDIA NIM Nemotron 3 Super 120B",
+                "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+                "name": "NVIDIA NIM Nemotron 3.5 Lightning 30B",
                 "json_mode": False,
             }
         )

@@ -68,8 +68,8 @@ def test_streaming_provider_priority_contracts():
         assert [model for _, model, _ in auto_providers] == [
             "openai/gpt-oss-120b",
             "openai/gpt-oss-20b",
-            "gemini-2.5-flash",
-            "nvidia/nemotron-3-super-120b-a12b",
+            "gemini-3.5-flash-lite",
+            "nvidia/nemotron-3.5-lightning-30b-a3b",
             "openrouter/free",
         ]
 

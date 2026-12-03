@@ -218,9 +218,11 @@ def _build_streaming_providers(
             providers.append((groq_client, "openai/gpt-oss-120b", "Groq GPT-OSS 120B"))
             providers.append((groq_client, "openai/gpt-oss-20b", "Groq GPT-OSS 20B"))
         if gemini_client:
-            providers.append((gemini_client, "gemini-2.5-flash", "Google Gemini 2.5 Flash"))
+            providers.append((gemini_client, "gemini-3.5-flash-lite", "Google Gemini 3.5 Flash-Lite"))
         if nvidia_client:
-            providers.append((nvidia_client, "nvidia/nemotron-3-super-120b-a12b", "NVIDIA NIM Nemotron 3 Super 120B"))
+            providers.append(
+                (nvidia_client, "nvidia/nemotron-3.5-lightning-30b-a3b", "NVIDIA NIM Nemotron 3.5 Lightning 30B")
+            )
         if openrouter_client:
             providers.append((openrouter_client, "openrouter/free", "OpenRouter Free"))
 
