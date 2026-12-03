@@ -73,7 +73,7 @@ export function HeroLearnerDoodle() {
             strokeWidth="1.9"
           />
           <path d="M66 96V128" stroke="#18181B" strokeWidth="1.6" />
-          <path d="M45 106H59M45 113H57M73 106H86M73 113H84" stroke="#2D4BFF" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M45 106H59M45 113H57M73 106H86M73 113H84" stroke="#C25934" strokeWidth="1.8" strokeLinecap="round" />
         </svg>
       </div>
       <span
@@ -100,7 +100,7 @@ export function HeroCodeStoryDoodle() {
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-          <path d="M125 27L146 10" stroke="#2D4BFF" strokeWidth="1.6" strokeLinecap="round" />
+          <path d="M125 27L146 10" stroke="#C25934" strokeWidth="1.6" strokeLinecap="round" />
 
           {/* Code card </> */}
           <rect
@@ -115,7 +115,7 @@ export function HeroCodeStoryDoodle() {
           />
           <path
             d="M34 57L27 63L34 69M54 57L61 63L54 69M47 54L41 72"
-            stroke="#2D4BFF"
+            stroke="#C25934"
             strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -183,7 +183,7 @@ export function DirectionalArrowDoodle() {
         />
         <path
           d="M11 22L18 30L25 22"
-          stroke="#2D4BFF"
+          stroke="#C25934"
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -246,7 +246,7 @@ export function WithAnuvaadDoodle() {
       <circle cx="39" cy="31" r="2" fill="#18181B" />
       <path d="M25 39C28 43 36 43 39 39" stroke="#2E6F5E" strokeWidth="2.1" strokeLinecap="round" />
       {/* Sparkle rays */}
-      <path d="M32 6V10M48 12L45 15M16 12L19 15" stroke="#2D4BFF" strokeWidth="2" strokeLinecap="round" />
+      <path d="M32 6V10M48 12L45 15M16 12L19 15" stroke="#C25934" strokeWidth="2" strokeLinecap="round" />
     </svg>
   );
 }
@@ -256,7 +256,7 @@ export function StepClipboardDoodle() {
     <svg width="56" height="56" viewBox="0 0 56 56" fill="none" aria-hidden="true" className="doodle-float">
       <rect x="13" y="12" width="30" height="36" rx="5" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.9" />
       <rect x="21" y="8" width="14" height="7" rx="3" fill="#F3EFE7" stroke="#18181B" strokeWidth="1.9" />
-      <path d="M20 25H36M20 32H33M20 39H28" stroke="#2D4BFF" strokeWidth="2" strokeLinecap="round" />
+      <path d="M20 25H36M20 32H33M20 39H28" stroke="#C25934" strokeWidth="2" strokeLinecap="round" />
     </svg>
   );
 }
@@ -294,7 +294,7 @@ export function StepMagicPencilDoodle() {
         strokeLinejoin="round"
       />
       <path d="M32 20L38 26" stroke="#C25934" strokeWidth="1.9" strokeLinecap="round" />
-      <path d="M43 11V15M47 13H43M19 14L21 17" stroke="#2D4BFF" strokeWidth="1.9" strokeLinecap="round" />
+      <path d="M43 11V15M47 13H43M19 14L21 17" stroke="#C25934" strokeWidth="1.9" strokeLinecap="round" />
     </svg>
   );
 }
@@ -304,8 +304,8 @@ export function EmptySavedDoodle() {
     <svg width="88" height="88" viewBox="0 0 88 88" fill="none" aria-hidden="true" className="doodle-float">
       <rect x="20" y="18" width="48" height="54" rx="8" fill="#FFFFFF" stroke="#18181B" strokeWidth="2" />
       <path d="M31 33H57M31 43H53M31 53H45" stroke="#D7D0C3" strokeWidth="2.2" strokeLinecap="round" />
-      <circle cx="64" cy="22" r="9" fill="#F3EFE7" stroke="#2D4BFF" strokeWidth="2" />
-      <path d="M64 18V26M60 22H68" stroke="#2D4BFF" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="64" cy="22" r="9" fill="#F3EFE7" stroke="#C25934" strokeWidth="2" />
+      <path d="M64 18V26M60 22H68" stroke="#C25934" strokeWidth="2" strokeLinecap="round" />
     </svg>
   );
 }

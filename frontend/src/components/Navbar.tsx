@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import { BrandMark } from "@/components/BrandMark";
 
 const NAV_LINKS = [
   { href: "/", label: "Home" },
@@ -28,36 +29,12 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-[#E6E1D8] bg-[#FAF8F4]/90 backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
-        {/* Left: Ink-book badge + Newsreader wordmark */}
+        {/* Left: Official Warm Terracotta Open Book mark + Newsreader wordmark */}
         <Link
           href="/"
-          className="flex shrink-0 items-center gap-2 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D4BFF] rounded-lg px-1"
+          className="flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C25934]"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E6E1D8] bg-white shadow-xs">
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-              className="text-[#18181B]"
-            >
-              <path
-                d="M4 5.5C4 4.4 4.9 3.5 6 3.5H11C11.6 3.5 12 4 12 4.5V19.5C12 19.5 9.5 18 6 18.5C4.9 18.7 4 17.8 4 16.7V5.5Z"
-                stroke="#18181B"
-                strokeWidth="1.9"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M20 5.5C20 4.4 19.1 3.5 18 3.5H13C12.4 3.5 12 4 12 4.5V19.5C12 19.5 14.5 18 18 18.5C19.1 18.7 20 17.8 20 16.7V5.5Z"
-                stroke="#2D4BFF"
-                strokeWidth="1.9"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </span>
+          <BrandMark size={32} className="shrink-0 shadow-xs" />
           <span className="font-serif text-2xl tracking-tight text-[#18181B]">
             Anuvaad
           </span>
@@ -77,7 +54,7 @@ export function Navbar() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`whitespace-nowrap rounded-full px-3 py-1 text-xs sm:px-4 sm:text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D4BFF] ${
+                className={`whitespace-nowrap rounded-full px-3 py-1 text-xs sm:px-4 sm:text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C25934] ${
                   isActive
                     ? "bg-white text-[#18181B] shadow-xs"
                     : "text-[#4B5563] hover:text-[#18181B]"
@@ -97,14 +74,14 @@ export function Navbar() {
             <div className="flex items-center gap-2">
               <span
                 title={user.email || "Signed in"}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E6E1D8] bg-[#2D4BFF] text-xs font-semibold text-white"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E6E1D8] bg-[#C25934] text-xs font-semibold text-white"
               >
                 {initials}
               </span>
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="whitespace-nowrap rounded-full border border-[#E6E1D8] bg-white px-3 py-1.5 text-xs sm:text-sm font-medium text-[#18181B] transition-colors hover:bg-[#F3EFE7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D4BFF]"
+                className="whitespace-nowrap rounded-full border border-[#E6E1D8] bg-white px-3 py-1.5 text-xs sm:text-sm font-medium text-[#18181B] transition-colors hover:bg-[#F3EFE7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C25934]"
               >
                 Sign out
               </button>
@@ -112,7 +89,7 @@ export function Navbar() {
           ) : (
             <Link
               href="/signin"
-              className="whitespace-nowrap rounded-full bg-[#18181B] px-4 py-1.5 text-xs sm:text-sm font-medium text-white transition-colors hover:bg-[#2D4BFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D4BFF]"
+              className="whitespace-nowrap rounded-full bg-[#18181B] px-4 py-1.5 text-xs sm:text-sm font-medium text-white transition-colors hover:bg-[#C25934] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C25934]"
             >
               Sign in
             </Link>

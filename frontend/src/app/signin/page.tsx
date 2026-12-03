@@ -80,7 +80,7 @@ export default function SignInPage() {
           <button
             type="button"
             onClick={handleGoogle}
-            className="mt-6 flex w-full items-center justify-center gap-3 rounded-full border border-[#E6E1D8] bg-[#FAF8F4] px-5 py-3 text-sm font-semibold text-[#18181B] transition-colors hover:bg-[#F3EFE7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D4BFF]"
+            className="mt-6 flex w-full items-center justify-center gap-3 rounded-full border border-[#E6E1D8] bg-[#FAF8F4] px-5 py-3 text-sm font-semibold text-[#18181B] transition-colors hover:bg-[#F3EFE7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C25934]"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
               <path
@@ -121,7 +121,7 @@ export default function SignInPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="mt-1.5 w-full rounded-xl border border-[#E6E1D8] bg-[#FAF8F4] px-3.5 py-2.5 text-sm text-[#18181B] placeholder:text-[#9CA3AF] focus:border-[#2D4BFF] focus:bg-white focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-[#E6E1D8] bg-[#FAF8F4] px-3.5 py-2.5 text-sm text-[#18181B] placeholder:text-[#9CA3AF] focus:border-[#C25934] focus:bg-white focus:outline-none"
               />
             </div>
 
@@ -137,7 +137,7 @@ export default function SignInPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Your password"
-                  className="w-full rounded-xl border border-[#E6E1D8] bg-[#FAF8F4] px-3.5 py-2.5 pr-10 text-sm text-[#18181B] placeholder:text-[#9CA3AF] focus:border-[#2D4BFF] focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border border-[#E6E1D8] bg-[#FAF8F4] px-3.5 py-2.5 pr-10 text-sm text-[#18181B] placeholder:text-[#9CA3AF] focus:border-[#C25934] focus:bg-white focus:outline-none"
                 />
                 <button
                   type="button"
@@ -157,7 +157,7 @@ export default function SignInPage() {
             <button
               type="submit"
               disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-full bg-[#2D4BFF] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1E36B8] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D4BFF]"
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-[#C25934] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#A84927] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C25934]"
             >
               {loading ? (
                 <>
@@ -175,7 +175,7 @@ export default function SignInPage() {
 
           <p className="mt-6 text-center text-xs text-[#4B5563]">
             New here?{" "}
-            <Link href="/signup" className="font-semibold text-[#2D4BFF] hover:underline">
+            <Link href="/signup" className="font-semibold text-[#C25934] hover:underline">
               Create a free account
             </Link>
           </p>

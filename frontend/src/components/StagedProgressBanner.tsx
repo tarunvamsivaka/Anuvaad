@@ -43,7 +43,7 @@ export function StagedProgressBanner({ mode, active }: StagedProgressBannerProps
       className="mb-3 flex items-center gap-2.5 rounded-xl border border-[#E6E1D8] bg-[#FAF8F4] px-3.5 py-2 text-xs font-medium text-[#4B5563]"
     >
       <span
-        className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#2D4BFF]"
+        className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#C25934]"
         aria-hidden="true"
       />
       <span>{stages[index]}</span>

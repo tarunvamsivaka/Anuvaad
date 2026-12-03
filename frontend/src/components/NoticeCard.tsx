@@ -45,7 +45,7 @@ export function NoticeCard({ message, onRetry, onDismiss }: NoticeCardProps) {
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss notice"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#E6E1D8] bg-white text-[#4B5563] transition-colors hover:text-[#18181B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D4BFF]"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#E6E1D8] bg-white text-[#4B5563] transition-colors hover:text-[#18181B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C25934]"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
         </button>

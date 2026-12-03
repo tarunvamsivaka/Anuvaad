@@ -173,7 +173,7 @@ export default function SavedHistoryPage() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search saved code..."
               aria-label="Search saved code"
-              className="w-full rounded-full border border-[#E6E1D8] bg-white py-2 pl-10 pr-4 text-sm text-[#18181B] placeholder:text-[#9CA3AF] focus:border-[#2D4BFF] focus:outline-none"
+              className="w-full rounded-full border border-[#E6E1D8] bg-white py-2 pl-10 pr-4 text-sm text-[#18181B] placeholder:text-[#9CA3AF] focus:border-[#C25934] focus:outline-none"
             />
           </div>
         )}
@@ -202,7 +202,7 @@ export default function SavedHistoryPage() {
           <div className="mt-6 flex items-center justify-center gap-3">
             <Link
               href="/signin?redirectTo=/dashboard/history"
-              className="rounded-full bg-[#2D4BFF] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1E36B8]"
+              className="rounded-full bg-[#C25934] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#A84927]"
             >
               Sign in
             </Link>
@@ -244,7 +244,7 @@ export default function SavedHistoryPage() {
           <div className="mt-6">
             <Link
               href="/dashboard/translate"
-              className="inline-flex items-center gap-2 rounded-full bg-[#2D4BFF] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1E36B8]"
+              className="inline-flex items-center gap-2 rounded-full bg-[#C25934] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#A84927]"
             >
               Open Studio
               <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -283,7 +283,7 @@ export default function SavedHistoryPage() {
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full border border-[#E6E1D8] bg-[#FAF8F4] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[#2D4BFF]">
+                    <span className="rounded-full border border-[#E6E1D8] bg-[#FAF8F4] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[#C25934]">
                       {item.source_language || "code"}
                     </span>
                     {formattedDate && (
@@ -302,7 +302,7 @@ export default function SavedHistoryPage() {
                   <button
                     type="button"
                     onClick={() => handleOpenInStudio(item)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#18181B] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#2D4BFF]"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#18181B] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#C25934]"
                   >
                     Open in Studio
                     <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />

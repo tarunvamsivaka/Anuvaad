@@ -206,7 +206,7 @@ export default function StudioPage() {
           <button
             type="button"
             onClick={handleNewBlank}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E6E1D8] bg-white px-3.5 py-1.5 text-xs font-medium text-[#18181B] transition-colors hover:bg-[#F3EFE7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D4BFF]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E6E1D8] bg-white px-3.5 py-1.5 text-xs font-medium text-[#18181B] transition-colors hover:bg-[#F3EFE7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C25934]"
           >
             <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
             New blank
@@ -312,7 +312,7 @@ export default function StudioPage() {
               spellCheck={false}
               rows={16}
               placeholder="Paste any code here (Python, JavaScript, HTML, C, C++, or anything else)..."
-              className="w-full flex-1 resize-y rounded-xl border border-[#E6E1D8] bg-white p-4 font-mono text-[13px] leading-relaxed text-[#18181B] placeholder:text-[#9CA3AF] focus:border-[#2D4BFF] focus:outline-none"
+              className="w-full flex-1 resize-y rounded-xl border border-[#E6E1D8] bg-white p-4 font-mono text-[13px] leading-relaxed text-[#18181B] placeholder:text-[#9CA3AF] focus:border-[#C25934] focus:outline-none"
             />
 
             <div className="mt-4 flex justify-end">
@@ -320,7 +320,7 @@ export default function StudioPage() {
                 type="button"
                 onClick={handleExplain}
                 disabled={isExplaining}
-                className="inline-flex items-center gap-2 rounded-full bg-[#2D4BFF] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1E36B8] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D4BFF]"
+                className="inline-flex items-center gap-2 rounded-full bg-[#C25934] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#A84927] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C25934]"
               >
                 {isExplaining ? (
                   <>
@@ -434,7 +434,7 @@ export default function StudioPage() {
                         }}
                         className={`cursor-pointer rounded-xl border p-3 transition-colors ${
                           isSelected
-                            ? "border-[#2D4BFF]/40 bg-[#FAF8F4]"
+                            ? "border-[#C25934]/40 bg-[#FAF8F4]"
                             : "border-[#E6E1D8] bg-white hover:bg-[#FAF8F4]/60"
                         }`}
                       >
@@ -486,7 +486,7 @@ export default function StudioPage() {
                 type="button"
                 onClick={handleTryExample}
                 disabled={isExampleLoading}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#E6E1D8] bg-white px-4 py-2 text-xs font-semibold text-[#18181B] transition-colors hover:bg-[#F3EFE7] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D4BFF]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#E6E1D8] bg-white px-4 py-2 text-xs font-semibold text-[#18181B] transition-colors hover:bg-[#F3EFE7] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C25934]"
               >
                 {isExampleLoading ? (
                   <>

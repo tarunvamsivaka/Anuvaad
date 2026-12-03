@@ -300,7 +300,7 @@ export default function HomePage() {
 
               <h1 className="mt-5 font-serif text-4xl leading-[1.08] tracking-tight text-[#18181B] sm:text-6xl">
                 Understand any code.{" "}
-                <span className="relative inline-block italic text-[#2D4BFF]">
+                <span className="relative inline-block italic text-[#C25934]">
                   Rewrite it
                   <WavyUnderline />
                 </span>{" "}
@@ -314,14 +314,14 @@ export default function HomePage() {
               <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
                 <a
                   href="#playground"
-                  className="inline-flex items-center gap-2 rounded-full bg-[#2D4BFF] px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#1E36B8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D4BFF] focus-visible:ring-offset-2"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#C25934] px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#A84927] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C25934] focus-visible:ring-offset-2"
                 >
                   Try it right below
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </a>
                 <Link
                   href="/dashboard/translate"
-                  className="inline-flex items-center gap-2 rounded-full border border-[#E6E1D8] bg-white px-6 py-3 text-sm font-semibold text-[#18181B] transition-colors hover:bg-[#F3EFE7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D4BFF] focus-visible:ring-offset-2"
+                  className="inline-flex items-center gap-2 rounded-full border border-[#E6E1D8] bg-white px-6 py-3 text-sm font-semibold text-[#18181B] transition-colors hover:bg-[#F3EFE7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C25934] focus-visible:ring-offset-2"
                 >
                   Open full Studio
                 </Link>
@@ -350,7 +350,7 @@ export default function HomePage() {
                       key={preset.id}
                       type="button"
                       onClick={() => handleSelectPreset(preset)}
-                      className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D4BFF] ${
+                      className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C25934] ${
                         active
                           ? "bg-[#18181B] text-white"
                           : "border border-[#E6E1D8] bg-[#FAF8F4] text-[#4B5563] hover:bg-[#F3EFE7] hover:text-[#18181B]"
@@ -424,7 +424,7 @@ export default function HomePage() {
                   <button
                     type="button"
                     onClick={() => handleCopy("code", code)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6E1D8] bg-white px-2.5 py-1 text-xs font-medium text-[#4B5563] hover:text-[#18181B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D4BFF]"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6E1D8] bg-white px-2.5 py-1 text-xs font-medium text-[#4B5563] hover:text-[#18181B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C25934]"
                   >
                     {copiedPane === "code" ? (
                       <>
@@ -449,7 +449,7 @@ export default function HomePage() {
                   spellCheck={false}
                   rows={10}
                   placeholder="Paste any code here..."
-                  className="w-full flex-1 resize-y rounded-xl border border-[#E6E1D8] bg-white p-3.5 font-mono text-[13px] leading-relaxed text-[#18181B] placeholder:text-[#9CA3AF] focus:border-[#2D4BFF] focus:outline-none"
+                  className="w-full flex-1 resize-y rounded-xl border border-[#E6E1D8] bg-white p-3.5 font-mono text-[13px] leading-relaxed text-[#18181B] placeholder:text-[#9CA3AF] focus:border-[#C25934] focus:outline-none"
                 />
 
                 <div className="mt-3 flex justify-end">
@@ -457,7 +457,7 @@ export default function HomePage() {
                     type="button"
                     onClick={handleExplain}
                     disabled={isExplaining}
-                    className="inline-flex items-center gap-2 rounded-full bg-[#2D4BFF] px-5 py-2 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-[#1E36B8] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D4BFF]"
+                    className="inline-flex items-center gap-2 rounded-full bg-[#C25934] px-5 py-2 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-[#A84927] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C25934]"
                   >
                     {isExplaining ? (
                       <>
@@ -492,7 +492,7 @@ export default function HomePage() {
                   <button
                     type="button"
                     onClick={() => handleCopy("english", english)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6E1D8] bg-white px-2.5 py-1 text-xs font-medium text-[#4B5563] hover:text-[#18181B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2D4BFF]"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6E1D8] bg-white px-2.5 py-1 text-xs font-medium text-[#4B5563] hover:text-[#18181B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C25934]"
                   >
                     {copiedPane === "english" ? (
                       <>
@@ -649,7 +649,7 @@ export default function HomePage() {
                 className="rounded-3xl border border-[#E6E1D8] bg-white p-6 flex flex-col items-start"
               >
                 <div className="flex w-full items-center justify-between">
-                  <span className="font-mono text-xs font-semibold text-[#2D4BFF]">
+                  <span className="font-mono text-xs font-semibold text-[#C25934]">
                     {step.num}
                   </span>
                   {step.doodle}
@@ -675,7 +675,7 @@ export default function HomePage() {
               {
                 title: "Curious kids (8–12)",
                 desc: "Understand Scratch-to-Python transitions, mini-games, and fun scripts without getting lost in syntax.",
-                accent: "border-t-4 border-t-[#2D4BFF]",
+                accent: "border-t-4 border-t-[#C25934]",
               },
               {
                 title: "Students",

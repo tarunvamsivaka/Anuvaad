@@ -47,7 +47,7 @@ export default function SharedTranslationClient({ id }: { id: string }) {
       <div className="min-h-screen flex flex-col">
         <Navbar />
         <div className="flex flex-1 items-center justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-[#2D4BFF]" />
+          <Loader2 className="h-6 w-6 animate-spin text-[#C25934]" />
         </div>
       </div>
     );
@@ -65,7 +65,7 @@ export default function SharedTranslationClient({ id }: { id: string }) {
             </p>
             <Link
               href="/dashboard/translate"
-              className="mt-5 inline-block rounded-full bg-[#2D4BFF] px-5 py-2 text-sm font-semibold text-white"
+              className="mt-5 inline-block rounded-full bg-[#C25934] px-5 py-2 text-sm font-semibold text-white"
             >
               Open Studio
             </Link>
@@ -88,14 +88,14 @@ export default function SharedTranslationClient({ id }: { id: string }) {
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <span className="rounded-full border border-[#E6E1D8] bg-white px-3 py-1 text-xs font-semibold uppercase tracking-wide text-[#2D4BFF]">
+            <span className="rounded-full border border-[#E6E1D8] bg-white px-3 py-1 text-xs font-semibold uppercase tracking-wide text-[#C25934]">
               {item.source_language || "code"}
             </span>
             <h1 className="mt-2 font-serif text-3xl text-[#18181B]">Shared Explanation</h1>
           </div>
           <Link
             href="/dashboard/translate"
-            className="rounded-full bg-[#18181B] px-5 py-2 text-xs font-semibold text-white hover:bg-[#2D4BFF]"
+            className="rounded-full bg-[#18181B] px-5 py-2 text-xs font-semibold text-white hover:bg-[#C25934]"
           >
             Try in Studio
           </Link>
@@ -104,7 +104,7 @@ export default function SharedTranslationClient({ id }: { id: string }) {
         <div className="mt-6 grid grid-cols-1 gap-5 rounded-3xl border border-[#E6E1D8] bg-white p-5 shadow-sm lg:grid-cols-2">
           <div className="rounded-2xl border border-[#E6E1D8] bg-[#FAF8F4] p-4">
             <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-[#18181B]">
-              <Code2 className="h-4 w-4 text-[#2D4BFF]" aria-hidden="true" />
+              <Code2 className="h-4 w-4 text-[#C25934]" aria-hidden="true" />
               Code
             </div>
             <pre className="max-h-[480px] overflow-auto whitespace-pre-wrap rounded-xl border border-[#E6E1D8] bg-white p-4 font-mono text-[13px] leading-relaxed text-[#18181B]">

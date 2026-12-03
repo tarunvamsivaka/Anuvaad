@@ -27,7 +27,7 @@ export function LanguageSelectPill({
       aria-label="Code language"
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="cursor-pointer rounded-full border border-[#E6E1D8] bg-white px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-[#4B5563] transition-colors hover:border-[#2D4BFF]/50 hover:text-[#18181B] focus:border-[#2D4BFF] focus:outline-none"
+      className="cursor-pointer rounded-full border border-[#E6E1D8] bg-white px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-[#4B5563] transition-colors hover:border-[#C25934]/50 hover:text-[#18181B] focus:border-[#C25934] focus:outline-none"
     >
       <option value="auto">Auto ({detectedLanguage.toUpperCase()})</option>
       {LANGUAGE_OPTIONS.map((opt) => (

@@ -5,6 +5,7 @@ import * as translateApi from "@/lib/translate-api";
 import { NoticeCard } from "@/components/NoticeCard";
 import { LanguageSelectPill } from "@/components/LanguageSelectPill";
 import { StagedProgressBanner, EXPLAIN_STAGES, SYNC_STAGES } from "@/components/StagedProgressBanner";
+import { BrandMark } from "@/components/BrandMark";
 import StudioPage from "@/app/dashboard/translate/page";
 
 vi.mock("@/lib/auth-context", () => ({
@@ -149,5 +150,15 @@ describe("StudioPage Steps view & manual language override", () => {
     expect(screen.getByText('print("Hello, " + name)')).toBeInTheDocument();
 
     explainSpy.mockRestore();
+  });
+});
+
+describe("BrandMark (Warm Terracotta Open Book)", () => {
+  it("renders Warm Terracotta tile and Deep Charcoal code bracket", () => {
+    const { container } = render(<BrandMark size={40} />);
+    const svg = container.querySelector("svg");
+    expect(svg).toBeInTheDocument();
+    expect(container.querySelector('rect[fill="#C25934"]')).toBeInTheDocument();
+    expect(container.querySelector('path[stroke="#18181B"]')).toBeInTheDocument();
   });
 });
