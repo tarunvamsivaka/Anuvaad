@@ -88,25 +88,24 @@ def test_audit_and_equivalence_return_404_when_enterprise_routers_disabled(clien
 
 def test_cron_prune_rejects_query_secret_and_accepts_header(client, monkeypatch):
     import app.core.config as app_config
-    from app.core.cache import cache
 
-    cache.rate_limit_fallback.cache.clear()
     monkeypatch.setattr(app_config, "CRON_SECRET", "top-secret-cron")
 
-    res_query = client.post("/api/v1/cron/prune?secret=top-secret-cron")
-    assert res_query.status_code == 401
+    with patch("app.core.rate_limit.cache.incr_rate_limit", new_callable=AsyncMock, return_value=1):
+        res_query = client.post("/api/v1/cron/prune?secret=top-secret-cron")
+        assert res_query.status_code == 401
 
-    with patch(
-        "app.queue.tasks.prune_database_footprint_async",
-        new_callable=AsyncMock,
-        return_value={"pruned": 0},
-    ):
-        res_header = client.post(
-            "/api/v1/cron/prune",
-            headers={"X-Cron-Secret": "top-secret-cron"},
-        )
-    assert res_header.status_code == 200
-    assert res_header.json()["success"] is True
+        with patch(
+            "app.queue.tasks.prune_database_footprint_async",
+            new_callable=AsyncMock,
+            return_value={"pruned": 0},
+        ):
+            res_header = client.post(
+                "/api/v1/cron/prune",
+                headers={"X-Cron-Secret": "top-secret-cron"},
+            )
+        assert res_header.status_code == 200
+        assert res_header.json()["success"] is True
 
 
 def test_translate_sync_parses_fenced_and_prose_wrapped_json(client):

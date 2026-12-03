@@ -163,7 +163,7 @@ def test_full_chain_upgrades_from_phase_1a_to_head(migration_engine: Engine) -> 
     with migration_engine.connect() as connection:
         applied_revision = connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
 
-    assert applied_revision == "019_daily_usage_counters"
+    assert applied_revision == "020_reconcile_v2_schema_drift"
     daily_usage_columns = {column["name"]: column for column in inspect(migration_engine).get_columns("daily_usages")}
     assert {"user_email", "usage_date", "usage_count", "updated_at"} <= set(daily_usage_columns)
     assert inspect(migration_engine).get_pk_constraint("daily_usages")["constrained_columns"] == [
@@ -207,4 +207,4 @@ def test_alembic_downgrade_roundtrip_at_head(migration_engine: Engine) -> None:
     with migration_engine.connect() as connection:
         applied_revision = connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
 
-    assert applied_revision == "019_daily_usage_counters"
+    assert applied_revision == "020_reconcile_v2_schema_drift"
