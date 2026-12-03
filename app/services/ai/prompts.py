@@ -53,6 +53,7 @@ TONE_PREFIXES: dict[str, str] = {
         "Explain the code in warm, friendly, everyday English that an 8-12 year old child or complete beginner can understand immediately. "
         "Use ZERO technical jargon (avoid words like 'instantiates', 'invokes', 'boolean', 'iterates', 'payload', 'callback', 'syntax'). "
         "Instead, say things like 'keeps track of', 'checks if', 'repeats for each', 'shows on screen'. "
+        "Always use natural, complete phrases when naming functions or helpers (for example, say 'creates a helper called greet' rather than awkward shorthand like 'creates a greet'). "
         "Also include a top-level 'summary' key in the JSON object with 1-2 friendly sentences summarizing what the whole program does."
     ),
     "student": (

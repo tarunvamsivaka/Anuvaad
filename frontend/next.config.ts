@@ -42,6 +42,12 @@ const nextConfig: NextConfig = {
   async rewrites() {
     const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
     return {
+      beforeFiles: [
+        {
+          source: "/favicon.ico",
+          destination: "/icon.svg",
+        },
+      ],
       afterFiles: [
         {
           // Native Next.js routes (such as /api/auth/callback) take precedence.
