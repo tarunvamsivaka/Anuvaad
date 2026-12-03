@@ -261,3 +261,38 @@ int main() {
         data = res.json()
         assert "Hello World" in data["plain_english"]
         assert data["blocks"][0]["code_snippet"] == 'printf("Hello World");'
+
+    def test_code_to_english_example_tone(self, client):
+        llm_payload = json.dumps(
+            {
+                "summary": "Example run: Suppose you enter 5 and 3. The program adds them together and prints 8.",
+                "blocks": [
+                    {
+                        "id": "b1",
+                        "code_snippet": "print(a + b)",
+                        "english_translation": "Prints 8 when a is 5 and b is 3.",
+                    }
+                ],
+            }
+        )
+        with patch(
+            "app.routers.translate.code_to_english.get_completion",
+            new_callable=AsyncMock,
+            return_value=(llm_payload, "Groq GPT-OSS 120B"),
+        ):
+            res = client.post(
+                "/api/v1/translate/code-to-english",
+                json={"raw_code": "a = 5\nb = 3\nprint(a + b)", "language": "python", "tone": "example"},
+            )
+
+        assert res.status_code == 200
+        data = res.json()
+        assert data["tone"] == "example"
+        assert "Example run:" in data["plain_english"]
+
+    def test_health_omits_razorpay_when_enterprise_routers_off(self, client, monkeypatch):
+        monkeypatch.setenv("ENABLE_ENTERPRISE_ROUTERS", "false")
+        res = client.get("/api/health")
+        assert res.status_code == 200
+        data = res.json()
+        assert "razorpay_configured" not in data

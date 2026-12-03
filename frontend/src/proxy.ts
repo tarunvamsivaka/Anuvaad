@@ -1,7 +1,25 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+const LEGACY_V1_DASHBOARD_PREFIXES = [
+  "/dashboard/billing",
+  "/dashboard/pr-review",
+  "/dashboard/workspace",
+  "/dashboard/team",
+  "/dashboard/settings",
+  "/dashboard/welcome",
+];
+
 export default async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  if (
+    LEGACY_V1_DASHBOARD_PREFIXES.some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+    )
+  ) {
+    return NextResponse.redirect(new URL("/dashboard/translate", request.url));
+  }
+
   // Create a response object we can modify (set cookies for token refresh)
   let supabaseResponse = NextResponse.next({
     request: { headers: request.headers },

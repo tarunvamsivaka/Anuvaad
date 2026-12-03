@@ -25,7 +25,10 @@ class TestHealthEndpoint:
         assert data["status"] == "healthy"
         assert data["service"] == "anuvaad-api"
         assert "llm_configured" in data
-        assert "razorpay_configured" in data
+        if os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() == "true":
+            assert "razorpay_configured" in data
+        else:
+            assert "razorpay_configured" not in data
 
     def test_system_telemetry_requires_auth(self, client):
         """SEC-TEL-01: /system/telemetry must return 401 without Basic Auth credentials."""

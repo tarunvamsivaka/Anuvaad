@@ -69,7 +69,7 @@ def test_streaming_provider_priority_contracts():
             "openai/gpt-oss-120b",
             "openai/gpt-oss-20b",
             "gemini-2.5-flash",
-            "meta/llama-3.1-8b-instruct",
+            "nvidia/nemotron-3-super-120b-a12b",
             "openrouter/free",
         ]
 

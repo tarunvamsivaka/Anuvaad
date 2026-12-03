@@ -203,8 +203,8 @@ async def get_completion(
         candidates.append(
             {
                 "client": nvidia_client,
-                "model": "meta/llama-3.1-8b-instruct",
-                "name": "NVIDIA NIM Llama 3.1 8B",
+                "model": "nvidia/nemotron-3-super-120b-a12b",
+                "name": "NVIDIA NIM Nemotron 3 Super 120B",
                 "json_mode": False,
             }
         )

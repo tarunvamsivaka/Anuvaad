@@ -61,6 +61,12 @@ TONE_PREFIXES: dict[str, str] = {
         "Name the variables and conditions clearly, explain why each step happens in order, and avoid overly dense enterprise jargon. "
         "Also include a top-level 'summary' key in the JSON object with 1-2 clear sentences summarizing what the whole program does."
     ),
+    "example": (
+        "TONE: Concrete Example Walkthrough.\n"
+        "Give a short, friendly 3-5 line concrete walkthrough showing what happens with sample input values "
+        "(for example: 'Example run: Suppose you enter 5 and 3...'). Keep it warm, vivid, and easy for a 10-year-old to picture. "
+        "Put the full walkthrough in the top-level 'summary' key of the JSON object and keep 'blocks' concise."
+    ),
 }
 
 SYNC_SYSTEM_INSTRUCTION = """

@@ -96,6 +96,11 @@ def format_plain_english_response(
     if not clean_summary:
         clean_summary = steps[0]
 
+    if tone == "example":
+        if clean_summary and clean_summary != steps[0]:
+            return clean_summary
+        return "\n".join(steps[:5])
+
     if tone == "simple" or tone is None:
         numbered = "\n".join(f"{i}. {step}" for i, step in enumerate(steps, start=1))
         return f"What this does:\n{clean_summary}\n\nStep by step:\n{numbered}"

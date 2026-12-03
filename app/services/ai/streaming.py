@@ -220,7 +220,7 @@ def _build_streaming_providers(
         if gemini_client:
             providers.append((gemini_client, "gemini-2.5-flash", "Google Gemini 2.5 Flash"))
         if nvidia_client:
-            providers.append((nvidia_client, "meta/llama-3.1-8b-instruct", "NVIDIA NIM Llama 3.1 8B"))
+            providers.append((nvidia_client, "nvidia/nemotron-3-super-120b-a12b", "NVIDIA NIM Nemotron 3 Super 120B"))
         if openrouter_client:
             providers.append((openrouter_client, "openrouter/free", "OpenRouter Free"))
 

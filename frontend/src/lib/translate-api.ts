@@ -1,4 +1,4 @@
-export type ToneMode = "simple" | "student";
+export type ToneMode = "simple" | "student" | "example";
 
 export interface TranslateBlock {
   id: string;

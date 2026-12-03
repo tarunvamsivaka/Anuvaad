@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { Copy, Check, ArrowRight, ArrowLeft, Sparkles, Loader2 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { NoticeCard } from "@/components/NoticeCard";
+import { LanguageSelectPill } from "@/components/LanguageSelectPill";
+import { StagedProgressBanner } from "@/components/StagedProgressBanner";
 import {
   WavyUnderline,
   HeroLearnerDoodle,
@@ -23,7 +25,6 @@ import {
   detectCodeLanguage,
   explainCodeToEnglish,
   syncEnglishToCode,
-  type ToneMode,
 } from "@/lib/translate-api";
 
 interface PresetItem {
@@ -165,7 +166,8 @@ Step by step:
 export default function HomePage() {
   const { session } = useAuth();
   const [activePresetId, setActivePresetId] = useState<string>(PRESETS[0].id);
-  const [tone, setTone] = useState<ToneMode>("simple");
+  const [tone, setTone] = useState<"simple" | "student">("simple");
+  const [languageOverride, setLanguageOverride] = useState<string>("auto");
   const [code, setCode] = useState<string>(PRESETS[0].code);
   const [english, setEnglish] = useState<string>(PRESETS[0].simpleEnglish);
   const [isExplaining, setIsExplaining] = useState(false);
@@ -176,6 +178,7 @@ export default function HomePage() {
   const [notice, setNotice] = useState<{ message: string; action: "explain" | "sync" } | null>(null);
 
   const detectedLanguage = detectCodeLanguage(code);
+  const effectiveLanguage = languageOverride === "auto" ? detectedLanguage : languageOverride;
   const activePreset = PRESETS.find((p) => p.id === activePresetId) || PRESETS[0];
 
   useEffect(() => {
@@ -192,13 +195,14 @@ export default function HomePage() {
 
   function handleSelectPreset(preset: PresetItem) {
     setActivePresetId(preset.id);
+    setLanguageOverride("auto");
     setCode(preset.code);
     setEnglish(tone === "simple" ? preset.simpleEnglish : preset.studentEnglish);
     setFlashCode(true);
     setFlashEnglish(true);
   }
 
-  function handleToneChange(nextTone: ToneMode) {
+  function handleToneChange(nextTone: "simple" | "student") {
     setTone(nextTone);
     const matchingPreset = PRESETS.find((p) => p.code.trim() === code.trim());
     if (matchingPreset) {
@@ -217,7 +221,7 @@ export default function HomePage() {
     try {
       const res = await explainCodeToEnglish({
         rawCode: code,
-        language: detectedLanguage,
+        language: effectiveLanguage,
         tone,
         accessToken: session?.access_token,
       });
@@ -252,7 +256,7 @@ export default function HomePage() {
       const res = await syncEnglishToCode({
         originalCode: code || "# empty",
         updatedEnglish: targetEnglish,
-        language: detectedLanguage,
+        language: effectiveLanguage,
         tone,
         accessToken: session?.access_token,
       });
@@ -411,9 +415,11 @@ export default function HomePage() {
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-semibold text-[#18181B]">Code</span>
-                    <span className="rounded-full border border-[#E6E1D8] bg-white px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-[#4B5563]">
-                      {detectedLanguage}
-                    </span>
+                    <LanguageSelectPill
+                      value={languageOverride}
+                      detectedLanguage={detectedLanguage}
+                      onChange={setLanguageOverride}
+                    />
                   </div>
                   <button
                     type="button"
@@ -433,6 +439,8 @@ export default function HomePage() {
                     )}
                   </button>
                 </div>
+
+                <StagedProgressBanner mode="sync" active={isSyncing} />
 
                 <textarea
                   aria-label="Code editor"
@@ -499,6 +507,8 @@ export default function HomePage() {
                     )}
                   </button>
                 </div>
+
+                <StagedProgressBanner mode="explain" active={isExplaining} />
 
                 <textarea
                   aria-label="Plain English editor"

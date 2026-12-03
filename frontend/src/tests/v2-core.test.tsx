@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { detectCodeLanguage } from "@/lib/translate-api";
+import * as translateApi from "@/lib/translate-api";
 import { NoticeCard } from "@/components/NoticeCard";
+import { LanguageSelectPill } from "@/components/LanguageSelectPill";
+import { StagedProgressBanner, EXPLAIN_STAGES, SYNC_STAGES } from "@/components/StagedProgressBanner";
+import StudioPage from "@/app/dashboard/translate/page";
+
+vi.mock("@/lib/auth-context", () => ({
+  useAuth: () => ({ user: null, session: null, loading: false }),
+}));
 
 describe("detectCodeLanguage (Anuvaad V2)", () => {
   it("detects C code (#include <stdio.h>, printf, scanf, int main()) without misclassifying as Python", () => {
@@ -59,5 +67,87 @@ describe("NoticeCard (Anuvaad V2)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /dismiss notice/i }));
     expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("LanguageSelectPill (Anuvaad V2)", () => {
+  it("renders Auto with detected language and allows manual override", () => {
+    const onChange = vi.fn();
+    render(
+      <LanguageSelectPill value="auto" detectedLanguage="python" onChange={onChange} />
+    );
+
+    const select = screen.getByRole("combobox", { name: /code language/i });
+    expect(select).toHaveValue("auto");
+    expect(screen.getByRole("option", { name: "Auto (PYTHON)" })).toBeInTheDocument();
+
+    fireEvent.change(select, { target: { value: "c" } });
+    expect(onChange).toHaveBeenCalledWith("c");
+  });
+});
+
+describe("StagedProgressBanner (Anuvaad V2)", () => {
+  it("cycles through Explain stages every 2.5 seconds and shows Sync stage", () => {
+    vi.useFakeTimers();
+    const { rerender } = render(<StagedProgressBanner mode="explain" active={true} />);
+    expect(screen.getByText(EXPLAIN_STAGES[0])).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(2500);
+    });
+    expect(screen.getByText(EXPLAIN_STAGES[1])).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(2500);
+    });
+    expect(screen.getByText(EXPLAIN_STAGES[2])).toBeInTheDocument();
+
+    rerender(<StagedProgressBanner mode="sync" active={true} />);
+    expect(screen.getByText(SYNC_STAGES[2] || SYNC_STAGES[0])).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+});
+
+describe("StudioPage Steps view & manual language override", () => {
+  it("passes manual language override and renders interactive Steps cards", async () => {
+    const explainSpy = vi
+      .spyOn(translateApi, "explainCodeToEnglish")
+      .mockResolvedValue({
+        plain_english: "What this does:\nSays hello to Maya.",
+        blocks: [
+          {
+            id: "b1",
+            code_snippet: 'name = "Maya"',
+            english_translation: "Stores the name Maya.",
+          },
+          {
+            id: "b2",
+            code_snippet: 'print("Hello, " + name)',
+            english_translation: "Prints a greeting.",
+          },
+        ],
+      });
+
+    render(<StudioPage />);
+
+    const langSelect = screen.getByRole("combobox", { name: /code language/i });
+    fireEvent.change(langSelect, { target: { value: "c" } });
+
+    fireEvent.click(screen.getByRole("button", { name: /explain in english/i }));
+
+    await waitFor(() => {
+      expect(explainSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ language: "c" })
+      );
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Steps" }));
+    expect(screen.getByText("Stores the name Maya.")).toBeInTheDocument();
+    expect(screen.getByText("Prints a greeting.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("Prints a greeting."));
+    expect(screen.getByText('print("Hello, " + name)')).toBeInTheDocument();
+
+    explainSpy.mockRestore();
   });
 });

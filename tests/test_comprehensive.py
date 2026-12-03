@@ -607,6 +607,10 @@ class TestHealthExtended:
         data = client.get("/api/health").json()
         assert "llm_configured" in data
 
+    @pytest.mark.skipif(
+        os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
+        reason="Enterprise routers disabled in V2",
+    )
     def test_health_razorpay_configured_flag(self, client):
         data = client.get("/api/health").json()
         assert data["razorpay_configured"] is True

@@ -13,7 +13,7 @@ class CodePayload(BaseModel):
     file_path: str | None = None
     model: str | None = None
     depth: Literal["tldr", "dev", "audit"] | None = None
-    tone: Literal["simple", "student"] | None = None
+    tone: Literal["simple", "student", "example"] | None = None
 
     @field_validator("raw_code")
     @classmethod
@@ -139,7 +139,7 @@ class SimpleSyncPayload(BaseModel):
     original_code: str = Field(..., min_length=1, max_length=50000)
     updated_english: str = Field(..., min_length=1, max_length=20000)
     language: str = Field(..., min_length=1, max_length=30)
-    tone: Literal["simple", "student"] | None = None
+    tone: Literal["simple", "student", "example"] | None = None
 
     @field_validator("original_code")
     @classmethod

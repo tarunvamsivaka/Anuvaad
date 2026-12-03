@@ -294,11 +294,12 @@ async def _compute_health_status() -> tuple[dict, int, list[str]]:
         "status": status_str,
         "service": "anuvaad-api",
         "llm_configured": llm_configured,
-        "razorpay_configured": bool(RAZORPAY_KEY_ID and not RAZORPAY_KEY_ID.startswith("rzp_test_your")),
         "redis_connected": redis_ok,
         "supabase_configured": supabase_configured,
         "jwt_configured": jwt_configured,
     }
+    if os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() in ("true", "1", "yes"):
+        payload["razorpay_configured"] = bool(RAZORPAY_KEY_ID and not RAZORPAY_KEY_ID.startswith("rzp_test_your"))
     return payload, http_status, critical_missing
 
 
