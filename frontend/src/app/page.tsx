@@ -165,7 +165,7 @@ Step by step:
 ];
 
 export default function HomePage() {
-  const { session } = useAuth();
+  const { user, session } = useAuth();
   const [activePresetId, setActivePresetId] = useState<string>(PRESETS[0].id);
   const [tone, setTone] = useState<"simple" | "student">("simple");
   const [languageOverride, setLanguageOverride] = useState<string>("auto");
@@ -324,7 +324,7 @@ export default function HomePage() {
                   href="/dashboard/translate"
                   className="inline-flex items-center gap-2 rounded-full border border-[#E6E1D8] bg-white px-6 py-3 text-sm font-semibold text-[#18181B] transition-colors hover:bg-[#F3EFE7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C25934] focus-visible:ring-offset-2"
                 >
-                  Open full Studio
+                  {user ? "Open full Studio" : "Sign in for full Studio"}
                 </Link>
               </div>
 
@@ -448,6 +448,12 @@ export default function HomePage() {
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
                   onFocus={triggerWarmupIfStale}
+                  onKeyDown={(e) => {
+                    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                      e.preventDefault();
+                      if (!isExplaining) handleExplain();
+                    }
+                  }}
                   spellCheck={false}
                   rows={10}
                   placeholder="Paste any code here..."
@@ -516,6 +522,12 @@ export default function HomePage() {
                   aria-label="Plain English editor"
                   value={english}
                   onChange={(e) => setEnglish(e.target.value)}
+                  onKeyDown={(e) => {
+                    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                      e.preventDefault();
+                      if (!isSyncing) handleUpdateCode();
+                    }
+                  }}
                   rows={10}
                   placeholder="Read the plain-English explanation here, or edit any rule and click Update Code..."
                   className="w-full flex-1 resize-y rounded-xl border border-[#E6E1D8] bg-white p-3.5 text-sm leading-relaxed text-[#18181B] placeholder:text-[#9CA3AF] focus:border-[#2E6F5E] focus:outline-none"

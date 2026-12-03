@@ -407,3 +407,31 @@ class TestSpeedAndRoutingOptimizations:
         assert seen_calls[0]["reasoning_effort"] == "low"
         assert seen_calls[0]["temperature"] == 0.2
         assert "reasoning_effort" not in seen_calls[1]
+
+
+class TestPromptAndFormattingConsistency:
+    def test_system_instruction_documents_summary_and_example_tone_has_no_5_and_3(self):
+        from app.services.ai.prompts import SYSTEM_INSTRUCTION, TONE_PREFIXES
+
+        assert '"summary"' in SYSTEM_INSTRUCTION
+        assert "single key 'blocks'" not in SYSTEM_INSTRUCTION
+        assert "5 and 3" not in TONE_PREFIXES["example"]
+
+    def test_format_plain_english_response_never_duplicates_step_one(self):
+        from app.routers.translate.code_to_english import format_plain_english_response
+
+        blocks = [
+            {"id": "b1", "code_snippet": "x = 1", "english_translation": "Keeps track of 1 in x."},
+            {"id": "b2", "code_snippet": "print(x)", "english_translation": "Shows x on screen."},
+        ]
+
+        out_no_summary = format_plain_english_response(blocks, summary=None, tone="simple")
+        assert "What this does:" not in out_no_summary
+        assert out_no_summary.startswith("Step by step:\n1. Keeps track of 1 in x.")
+
+        out_dup_summary = format_plain_english_response(blocks, summary="Keeps track of 1 in x.", tone="simple")
+        assert "What this does:" not in out_dup_summary
+        assert out_dup_summary.count("Keeps track of 1 in x.") == 1
+
+        out_distinct = format_plain_english_response(blocks, summary="Saves a number and prints it.", tone="simple")
+        assert out_distinct.startswith("What this does:\nSaves a number and prints it.\n\nStep by step:")

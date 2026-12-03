@@ -11,6 +11,7 @@ import {
   Loader2,
   CheckCircle2,
   Sparkles,
+  Undo2,
   X,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
@@ -43,6 +44,7 @@ export default function StudioPage() {
   const [flashCode, setFlashCode] = useState(false);
   const [flashEnglish, setFlashEnglish] = useState(false);
   const [copiedPane, setCopiedPane] = useState<"code" | "english" | null>(null);
+  const [previousCode, setPreviousCode] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saved">("idle");
   const [notice, setNotice] = useState<{
     message: string;
@@ -86,6 +88,7 @@ export default function StudioPage() {
 
   function handleNewBlank() {
     setCode("");
+    setPreviousCode(null);
     setEnglish("");
     setBlocks([]);
     setActiveStepId(null);
@@ -145,6 +148,7 @@ export default function StudioPage() {
         tone,
         accessToken: session?.access_token,
       });
+      setPreviousCode(code);
       setCode(res.updated_code);
       if (Array.isArray(res.blocks) && res.blocks.length > 0) {
         setBlocks(res.blocks);
@@ -285,23 +289,39 @@ export default function StudioPage() {
                   onChange={setLanguageOverride}
                 />
               </div>
-              <button
-                type="button"
-                onClick={() => handleCopy("code", code)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6E1D8] bg-white px-2.5 py-1 text-xs font-medium text-[#4B5563] hover:text-[#18181B]"
-              >
-                {copiedPane === "code" ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-[#2E6F5E]" aria-hidden="true" />
-                    Copied
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    Copy
-                  </>
+              <div className="flex items-center gap-2">
+                {previousCode !== null && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCode(previousCode);
+                      setPreviousCode(null);
+                      toast.success("Restored previous code.");
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#E6E1D8] bg-[#F3EFE7] px-2.5 py-1 text-xs font-medium text-[#18181B] hover:bg-white"
+                  >
+                    <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Undo
+                  </button>
                 )}
-              </button>
+                <button
+                  type="button"
+                  onClick={() => handleCopy("code", code)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6E1D8] bg-white px-2.5 py-1 text-xs font-medium text-[#4B5563] hover:text-[#18181B]"
+                >
+                  {copiedPane === "code" ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-[#2E6F5E]" aria-hidden="true" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      Copy
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             <StagedProgressBanner mode="sync" active={isSyncing} />
@@ -311,6 +331,12 @@ export default function StudioPage() {
               value={code}
               onChange={(e) => setCode(e.target.value)}
               onFocus={triggerWarmupIfStale}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                  e.preventDefault();
+                  if (!isExplaining) handleExplain();
+                }
+              }}
               spellCheck={false}
               rows={16}
               placeholder="Paste any code here (Python, JavaScript, HTML, C, C++, or anything else)..."
@@ -405,6 +431,12 @@ export default function StudioPage() {
                 aria-label="Plain English (Editable)"
                 value={english}
                 onChange={(e) => setEnglish(e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                    e.preventDefault();
+                    if (!isSyncing) handleUpdateCode();
+                  }
+                }}
                 rows={16}
                 placeholder="Click 'Explain in English' to read your code like a story, or type plain-English instructions here and click 'Update Code'..."
                 className="w-full flex-1 resize-y rounded-xl border border-[#E6E1D8] bg-white p-4 text-sm leading-relaxed text-[#18181B] placeholder:text-[#9CA3AF] focus:border-[#2E6F5E] focus:outline-none"

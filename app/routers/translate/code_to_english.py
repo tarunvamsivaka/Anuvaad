@@ -92,22 +92,25 @@ def format_plain_english_response(
     if not steps:
         return ""
 
-    clean_summary = (summary or "").strip()
-    if not clean_summary:
-        clean_summary = steps[0]
+    raw_summary = (summary or "").strip()
+    has_distinct_summary = bool(raw_summary) and raw_summary.lower() != steps[0].lower()
 
     if tone == "example":
-        if clean_summary and clean_summary != steps[0]:
-            return clean_summary
+        if has_distinct_summary:
+            return raw_summary
         return "\n".join(steps[:5])
 
+    numbered = "\n".join(f"{i}. {step}" for i, step in enumerate(steps, start=1))
+
     if tone == "simple" or tone is None:
-        numbered = "\n".join(f"{i}. {step}" for i, step in enumerate(steps, start=1))
-        return f"What this does:\n{clean_summary}\n\nStep by step:\n{numbered}"
+        if not has_distinct_summary:
+            return f"Step by step:\n{numbered}"
+        return f"What this does:\n{raw_summary}\n\nStep by step:\n{numbered}"
 
     # "student" tone: structured step-by-step logic
-    numbered = "\n".join(f"{i}. {step}" for i, step in enumerate(steps, start=1))
-    return f"Overview:\n{clean_summary}\n\nStep-by-step logic:\n{numbered}"
+    if not has_distinct_summary:
+        return f"Step-by-step logic:\n{numbered}"
+    return f"Overview:\n{raw_summary}\n\nStep-by-step logic:\n{numbered}"
 
 
 @router.post("/translate/code-to-english", dependencies=[Depends(rate_limiter(20, 60))])

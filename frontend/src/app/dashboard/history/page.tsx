@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Search, Trash2, ArrowUpRight, Loader2 } from "lucide-react";
+import { Search, Share2, Trash2, ArrowUpRight, Loader2 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { EmptySavedDoodle } from "@/components/EditorialDoodles";
 import { NoticeCard } from "@/components/NoticeCard";
@@ -51,6 +51,7 @@ export default function SavedHistoryPage() {
   const [reloadTick, setReloadTick] = useState(0);
   const [search, setSearch] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [sharingId, setSharingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (authLoading) return;
@@ -129,6 +130,29 @@ export default function SavedHistoryPage() {
       // Ignore storage error
     }
     router.push("/dashboard/translate");
+  }
+
+  async function handleShare(id: string) {
+    if (!session?.access_token) return;
+    setSharingId(id);
+    try {
+      const res = await fetch(`/api/v1/history/${encodeURIComponent(id)}/share`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ is_public: true }),
+      });
+      if (!res.ok) throw new Error("Share failed");
+      const shareUrl = `${window.location.origin}/share/${id}`;
+      await navigator.clipboard.writeText(shareUrl);
+      toast.success("Share link copied!");
+    } catch {
+      toast.error("Could not create a share link right now.");
+    } finally {
+      setSharingId(null);
+    }
   }
 
   async function handleDelete(id: string) {
@@ -306,6 +330,20 @@ export default function SavedHistoryPage() {
                   >
                     Open in Studio
                     <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Share saved explanation"
+                    disabled={sharingId === item.id}
+                    onClick={() => handleShare(item.id)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#E6E1D8] bg-white px-3 py-2 text-xs font-medium text-[#18181B] transition-colors hover:bg-[#F3EFE7] disabled:opacity-50"
+                  >
+                    {sharingId === item.id ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    Share
                   </button>
                   <button
                     type="button"
