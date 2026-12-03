@@ -41,12 +41,34 @@ function buildHeaders(accessToken?: string | null): Record<string, string> {
   return headers;
 }
 
+export interface ExplainCodeResult {
+  plain_english: string;
+  blocks: TranslateBlock[];
+  model_used?: string;
+}
+
+const SESSION_CACHE_MAX_ENTRIES = 30;
+const explainSessionCache = new Map<string, ExplainCodeResult>();
+
+export function clearTranslateSessionCache(): void {
+  explainSessionCache.clear();
+}
+
 export async function explainCodeToEnglish(params: {
   rawCode: string;
   language: string;
   tone: ToneMode;
   accessToken?: string | null;
-}): Promise<{ plain_english: string; blocks: TranslateBlock[]; model_used?: string }> {
+}): Promise<ExplainCodeResult> {
+  const cacheKey = `${params.language}:${params.tone}:${params.rawCode.trim()}`;
+  const cached = explainSessionCache.get(cacheKey);
+  if (cached) {
+    // Refresh LRU order
+    explainSessionCache.delete(cacheKey);
+    explainSessionCache.set(cacheKey, cached);
+    return cached;
+  }
+
   const res = await fetch("/api/v1/translate/code-to-english", {
     method: "POST",
     headers: buildHeaders(params.accessToken),
@@ -66,7 +88,15 @@ export async function explainCodeToEnglish(params: {
     throw new Error(message);
   }
 
-  return res.json();
+  const data: ExplainCodeResult = await res.json();
+  if (explainSessionCache.size >= SESSION_CACHE_MAX_ENTRIES) {
+    const oldestKey = explainSessionCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      explainSessionCache.delete(oldestKey);
+    }
+  }
+  explainSessionCache.set(cacheKey, data);
+  return data;
 }
 
 export async function syncEnglishToCode(params: {

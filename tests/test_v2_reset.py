@@ -296,3 +296,114 @@ int main() {
         assert res.status_code == 200
         data = res.json()
         assert "razorpay_configured" not in data
+
+
+class TestSpeedAndRoutingOptimizations:
+    def test_anonymous_non_ephemeral_caches_without_history_and_ephemeral_skips_cache(self, client):
+        from app.core.auth import get_optional_user_email_from_request
+        from main import app
+
+        llm_payload = json.dumps(
+            {
+                "summary": "Says hi.",
+                "blocks": [{"id": "b1", "code_snippet": "print('hi')", "english_translation": "Shows hi."}],
+            }
+        )
+
+        prev_override = app.dependency_overrides.get(get_optional_user_email_from_request)
+        app.dependency_overrides[get_optional_user_email_from_request] = lambda: None
+        try:
+            # 1. Anonymous non-ephemeral request caches with 1800s TTL and skips history
+            with (
+                patch("app.routers.translate.code_to_english.cache.get", new_callable=AsyncMock, return_value=None),
+                patch("app.routers.translate.code_to_english.cache.put", new_callable=AsyncMock) as mock_cache_put,
+                patch("app.routers.translate.code_to_english._dispatch_history") as mock_history,
+                patch(
+                    "app.routers.translate.code_to_english.get_completion",
+                    new_callable=AsyncMock,
+                    return_value=(llm_payload, "Groq GPT-OSS 20B"),
+                ),
+            ):
+                res = client.post(
+                    "/api/v1/translate/code-to-english",
+                    json={"raw_code": "print('hi')", "language": "python", "tone": "simple"},
+                )
+
+            assert res.status_code == 200
+            assert "X-Anuvaad-Privacy" not in res.headers
+            mock_cache_put.assert_awaited_once()
+            assert mock_cache_put.call_args.args[2] == 1800
+            mock_history.assert_not_called()
+
+            # 2. Ephemeral header still skips cache completely
+            with (
+                patch("app.routers.translate.code_to_english.cache.get", new_callable=AsyncMock) as mock_cache_get,
+                patch("app.routers.translate.code_to_english.cache.put", new_callable=AsyncMock) as mock_cache_put_eph,
+                patch(
+                    "app.routers.translate.code_to_english.get_completion",
+                    new_callable=AsyncMock,
+                    return_value=(llm_payload, "Groq GPT-OSS 20B"),
+                ),
+            ):
+                res_eph = client.post(
+                    "/api/v1/translate/code-to-english",
+                    headers={"X-Anuvaad-Privacy-Mode": "ephemeral"},
+                    json={"raw_code": "print('hi')", "language": "python", "tone": "simple"},
+                )
+
+            assert res_eph.status_code == 200
+            assert res_eph.headers.get("X-Anuvaad-Privacy") == "ephemeral; application-history-and-cache-skipped"
+            mock_cache_get.assert_not_called()
+            mock_cache_put_eph.assert_not_called()
+        finally:
+            if prev_override is not None:
+                app.dependency_overrides[get_optional_user_email_from_request] = prev_override
+            else:
+                app.dependency_overrides.pop(get_optional_user_email_from_request, None)
+
+    def test_get_completion_fast_path_and_reasoning_effort_retry(self, monkeypatch):
+        import asyncio
+        from types import SimpleNamespace
+
+        from app.services.ai.completion import get_completion
+
+        monkeypatch.setenv("GROQ_API_KEY", "gsk_test_key")
+
+        seen_calls = []
+
+        async def fake_create(**kwargs):
+            seen_calls.append(kwargs)
+            if "reasoning_effort" in kwargs:
+                err = Exception("Unknown parameter: reasoning_effort")
+                err.status_code = 400
+                raise err
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content='{"blocks": []}'))])
+
+        fake_client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=fake_create)))
+
+        with (
+            patch("app.services.ai.check_and_track_groq_limits", new_callable=AsyncMock),
+            patch("app.services.ai._get_groq_client", return_value=fake_client),
+            patch("app.services.ai._get_gemini_client", return_value=None),
+            patch("app.services.ai._get_nvidia_client", return_value=None),
+            patch("app.services.ai._get_openrouter_client", return_value=None),
+            patch("app.services.ai._get_cerebras_client", return_value=None),
+            patch("app.services.ai._get_deepseek_client", return_value=None),
+        ):
+            content, model_name = asyncio.run(
+                get_completion(
+                    prompt="print('hi')",
+                    mode="explanation",
+                    response_format="json_object",
+                    fast_path=True,
+                    temperature=0.2,
+                )
+            )
+
+        assert model_name == "Groq GPT-OSS 20B"
+        assert content == '{"blocks": []}'
+        assert len(seen_calls) == 2
+        assert seen_calls[0]["model"] == "openai/gpt-oss-20b"
+        assert seen_calls[0]["reasoning_effort"] == "low"
+        assert seen_calls[0]["temperature"] == 0.2
+        assert "reasoning_effort" not in seen_calls[1]

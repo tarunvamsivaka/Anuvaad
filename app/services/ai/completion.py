@@ -104,6 +104,8 @@ async def get_completion(
     explanation_depth: str = "dev",
     ephemeral: bool = False,
     user_llm_key: str | None = None,
+    fast_path: bool = False,
+    temperature: float | None = None,
 ) -> tuple[str, str]:
     """Router for multi-tier LLM models.
 
@@ -166,22 +168,24 @@ async def get_completion(
                 prompt, expected_output_tokens=max_tokens
             )
             groq_client = _gw("_get_groq_client", _get_groq_client)()
-            candidates.append(
-                {
-                    "client": groq_client,
-                    "model": "openai/gpt-oss-120b",
-                    "name": "Groq GPT-OSS 120B",
-                    "json_mode": True,
-                }
-            )
-            candidates.append(
-                {
-                    "client": groq_client,
-                    "model": "openai/gpt-oss-20b",
-                    "name": "Groq GPT-OSS 20B (fallback)",
-                    "json_mode": True,
-                }
-            )
+            groq_120b = {
+                "client": groq_client,
+                "model": "openai/gpt-oss-120b",
+                "name": "Groq GPT-OSS 120B (fallback)" if fast_path else "Groq GPT-OSS 120B",
+                "json_mode": True,
+                "extra_kwargs": {"reasoning_effort": "low"},
+            }
+            groq_20b = {
+                "client": groq_client,
+                "model": "openai/gpt-oss-20b",
+                "name": "Groq GPT-OSS 20B" if fast_path else "Groq GPT-OSS 20B (fallback)",
+                "json_mode": True,
+                "extra_kwargs": {"reasoning_effort": "low"},
+            }
+            if fast_path:
+                candidates.extend([groq_20b, groq_120b])
+            else:
+                candidates.extend([groq_120b, groq_20b])
         except Exception as groq_limit_err:
             logger.warning("Groq skipped (%s); falling through to next provider", type(groq_limit_err).__name__)
 
@@ -256,7 +260,9 @@ async def get_completion(
     ]
 
     effective_max_tokens = min(max_tokens, 1200) if mode == "explanation" else min(max_tokens, 1500)
-    kwargs = {"max_tokens": effective_max_tokens}
+    kwargs: dict[str, Any] = {"max_tokens": effective_max_tokens}
+    if temperature is not None and not use_r1:
+        kwargs["temperature"] = temperature
     if response_format == "json_object" and not use_r1:
         kwargs["response_format"] = {"type": "json_object"}
 
@@ -283,6 +289,8 @@ async def get_completion(
 
     for cand in candidates:
         cand_kwargs = dict(kwargs)
+        if cand.get("extra_kwargs"):
+            cand_kwargs.update(cand["extra_kwargs"])
         if not cand.get("json_mode", True):
             cand_kwargs.pop("response_format", None)
         try:
@@ -295,13 +303,21 @@ async def get_completion(
         except Exception as cand_e:
             status_code = getattr(cand_e, "status_code", None)
             err_str = str(cand_e).lower()
-            if "response_format" in cand_kwargs and (status_code == 400 or "json_validate_failed" in err_str):
-                logger.warning(
-                    "Provider %s returned 400/json_validate_failed; retrying without response_format",
-                    cand["name"],
-                )
+            should_retry_reasoning = "reasoning_effort" in cand_kwargs and "reasoning_effort" in err_str
+            should_retry_json = "response_format" in cand_kwargs and (
+                status_code == 400 or "json_validate_failed" in err_str
+            )
+            if should_retry_reasoning or should_retry_json:
                 retry_kwargs = dict(cand_kwargs)
-                retry_kwargs.pop("response_format", None)
+                if should_retry_reasoning:
+                    retry_kwargs.pop("reasoning_effort", None)
+                if should_retry_json:
+                    retry_kwargs.pop("response_format", None)
+                logger.warning(
+                    "Provider %s returned %s; retrying with stripped optional params",
+                    cand["name"],
+                    status_code or type(cand_e).__name__,
+                )
                 try:
                     content = await _invoke_candidate(cand, retry_kwargs)
                     await metrics_obj.record_model_call(cand["model"])
@@ -309,7 +325,7 @@ async def get_completion(
                 except Exception as retry_err:
                     await metrics_obj.record_model_call(cand["model"], is_error=True)
                     logger.warning(
-                        "Provider %s retry without response_format failed (%s); falling through",
+                        "Provider %s retry failed (%s); falling through",
                         cand["name"],
                         type(retry_err).__name__,
                     )

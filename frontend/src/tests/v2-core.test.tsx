@@ -162,3 +162,35 @@ describe("BrandMark (Warm Terracotta Open Book)", () => {
     expect(container.querySelector('path[stroke="#18181B"]')).toBeInTheDocument();
   });
 });
+
+describe("explainCodeToEnglish session cache", () => {
+  it("returns cached result on identical second call without refetching", async () => {
+    translateApi.clearTranslateSessionCache();
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        plain_english: "Prints hello.",
+        blocks: [{ id: "b1", code_snippet: "print('hello')", english_translation: "Prints hello." }],
+        model_used: "Groq GPT-OSS 20B",
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const first = await translateApi.explainCodeToEnglish({
+      rawCode: "  print('hello')  ",
+      language: "python",
+      tone: "simple",
+    });
+    const second = await translateApi.explainCodeToEnglish({
+      rawCode: "print('hello')",
+      language: "python",
+      tone: "simple",
+    });
+
+    expect(first).toEqual(second);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    vi.unstubAllGlobals();
+    translateApi.clearTranslateSessionCache();
+  });
+});

@@ -121,13 +121,22 @@ async def translate_code_to_english_v2(
     validate_code_input(payload.raw_code)
     payload.raw_code = sanitise_input(payload.raw_code, mode="code-to-english", email=email)
 
-    is_pro, daily_limit, deduct_credit_flag, cooldown = await enforce_quotas_and_protection(
-        request, email, len(payload.raw_code)
-    )
-
     tone = payload.tone or "simple"
     privacy_mode = request.headers.get("X-Anuvaad-Privacy-Mode", "").lower()
-    is_ephemeral = privacy_mode == "ephemeral" or not (email and await may_store_code_history(email))
+
+    if email:
+        (is_pro, daily_limit, deduct_credit_flag, cooldown), user_allows_history = await asyncio.gather(
+            enforce_quotas_and_protection(request, email, len(payload.raw_code)),
+            may_store_code_history(email),
+        )
+    else:
+        is_pro, daily_limit, deduct_credit_flag, cooldown = await enforce_quotas_and_protection(
+            request, None, len(payload.raw_code)
+        )
+        user_allows_history = True
+
+    is_ephemeral = privacy_mode == "ephemeral" or (email is not None and not user_allows_history)
+    can_store_history = bool(email) and not is_ephemeral
 
     model_name = "standard"
     key = cache_key(payload.raw_code, payload.language, "code-to-english", f"{model_name}:{tone}")
@@ -140,9 +149,9 @@ async def translate_code_to_english_v2(
     if not is_ephemeral:
         cached = await cache.get(key)
         if cached and isinstance(cached, dict) and "blocks" in cached:
-            await metrics.record_cache_hit()
-            if email:
-                await record_successful_completion(email, is_pro, deduct_credit_flag, cooldown)
+            background_tasks.add_task(metrics.record_cache_hit)
+            if can_store_history:
+                background_tasks.add_task(record_successful_completion, email, is_pro, deduct_credit_flag, cooldown)
                 _dispatch_history(
                     background_tasks,
                     user_email=email,
@@ -160,11 +169,21 @@ async def translate_code_to_english_v2(
                 )
             return JSONResponse(content=cached, headers=response_headers)
 
-    await metrics.record_cache_miss()
+    background_tasks.add_task(metrics.record_cache_miss)
 
     tone_prefix = TONE_PREFIXES.get(tone, TONE_PREFIXES["simple"])
     system_instruction = f"{tone_prefix}\n\n{SYSTEM_INSTRUCTION}"
     user_prompt = f"Programming Language: {payload.language}\n\nCode to Analyze/Translate:\n{payload.raw_code}"
+
+    line_count = payload.raw_code.count("\n") + 1
+    char_count = len(payload.raw_code)
+    use_fast_path = tone in ("simple", "example") and line_count <= 35 and char_count <= 1500
+    if tone == "example":
+        dynamic_max_tokens = 400
+    elif line_count <= 25 and char_count <= 1200:
+        dynamic_max_tokens = 650
+    else:
+        dynamic_max_tokens = 1200
 
     user_llm_key = request.headers.get("X-User-LLM-Key")
     try:
@@ -173,10 +192,13 @@ async def translate_code_to_english_v2(
             system_instruction=system_instruction,
             mode="explanation",
             response_format="json_object",
+            max_tokens=dynamic_max_tokens,
             use_r1=False,
             source_language=payload.language,
             ephemeral=is_ephemeral,
             user_llm_key=user_llm_key,
+            fast_path=use_fast_path,
+            temperature=0.2,
         )
         raw = _parse_explanation_response(response_text, payload.raw_code)
         summary = raw.get("summary") if isinstance(raw, dict) else None
@@ -191,11 +213,11 @@ async def translate_code_to_english_v2(
         }
 
         if not is_ephemeral:
-            await cache.put(key, response_body, 86400 * 7)
+            await cache.put(key, response_body, 86400 * 7 if email else 1800)
 
         if email:
-            await record_successful_completion(email, is_pro, deduct_credit_flag, cooldown)
-            if not is_ephemeral:
+            background_tasks.add_task(record_successful_completion, email, is_pro, deduct_credit_flag, cooldown)
+            if can_store_history:
                 _dispatch_history(
                     background_tasks,
                     user_email=email,

@@ -17,6 +17,7 @@ import { useAuth } from "@/lib/auth-context";
 import { NoticeCard } from "@/components/NoticeCard";
 import { LanguageSelectPill } from "@/components/LanguageSelectPill";
 import { StagedProgressBanner } from "@/components/StagedProgressBanner";
+import { triggerWarmupIfStale } from "@/components/EdgeWarmup";
 import {
   detectCodeLanguage,
   explainCodeToEnglish,
@@ -309,6 +310,7 @@ export default function StudioPage() {
               aria-label="Your Code"
               value={code}
               onChange={(e) => setCode(e.target.value)}
+              onFocus={triggerWarmupIfStale}
               spellCheck={false}
               rows={16}
               placeholder="Paste any code here (Python, JavaScript, HTML, C, C++, or anything else)..."

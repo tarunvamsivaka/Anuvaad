@@ -8,6 +8,7 @@ import { Navbar } from "@/components/Navbar";
 import { NoticeCard } from "@/components/NoticeCard";
 import { LanguageSelectPill } from "@/components/LanguageSelectPill";
 import { StagedProgressBanner } from "@/components/StagedProgressBanner";
+import { triggerWarmupIfStale } from "@/components/EdgeWarmup";
 import {
   WavyUnderline,
   HeroLearnerDoodle,
@@ -446,6 +447,7 @@ export default function HomePage() {
                   aria-label="Code editor"
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
+                  onFocus={triggerWarmupIfStale}
                   spellCheck={false}
                   rows={10}
                   placeholder="Paste any code here..."

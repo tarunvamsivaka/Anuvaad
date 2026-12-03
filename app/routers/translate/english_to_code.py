@@ -413,6 +413,7 @@ async def translate_sync_v2(
             use_r1=False,
             source_language=payload.language,
             ephemeral=is_ephemeral,
+            temperature=0.1,
         )
 
         raw = json.loads(response_text)
