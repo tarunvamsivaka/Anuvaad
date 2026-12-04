@@ -125,10 +125,10 @@ services:
         sync: false
 
       - key: LIMIT_FREE_DAILY
-        value: "25"
+        value: "500"
 
       - key: LIMIT_FREE_CHARS
-        value: "10000"
+        value: "50000"
 
       - key: LIMIT_FREE_COOLDOWN
         value: "5"
@@ -164,12 +164,12 @@ services:
         sync: false
 
       # ── Guest Tier Limits ──────────────────────────────────────────────────
-      # Guest = unauthenticated user. 5/day is the product default (PROJECT.md).
+      # Guest = unauthenticated user. 50/day is the product default (PROJECT.md).
       - key: LIMIT_GUEST_DAILY
-        value: "5"
+        value: "50"
 
       - key: LIMIT_GUEST_CHARS
-        value: "4000"
+        value: "20000"
 
       - key: LIMIT_GUEST_COOLDOWN
         value: "5"

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import {
   Copy,
@@ -121,8 +122,13 @@ export default function StudioPage() {
       setActiveStepId(res.blocks?.[0]?.id ?? null);
       setFlashEnglish(true);
       if (user && session?.access_token) {
-        setSaveStatus("saved");
-        toast.success("Explained and auto-saved to Saved!");
+        if (res.history_queued !== false) {
+          setSaveStatus("saved");
+          toast.success("Explained — saving to Saved");
+        } else {
+          setSaveStatus("idle");
+          toast.success("Explained (history saving is off)");
+        }
       } else {
         toast.success("Explained!");
       }
@@ -346,7 +352,7 @@ export default function StudioPage() {
               className="w-full flex-1 resize-y rounded-xl border border-[#E6E1D8] bg-white p-4 font-mono text-[13px] leading-relaxed text-[#18181B] placeholder:text-[#9CA3AF] focus:border-[#C25934] focus:outline-none"
             />
 
-            <div className="mt-4 flex justify-end">
+            <div className="mt-4 flex flex-col items-end gap-1.5">
               <button
                 type="button"
                 onClick={handleExplain}
@@ -365,6 +371,12 @@ export default function StudioPage() {
                   </>
                 )}
               </button>
+              <p className="text-right text-[11px] text-[#52525B]">
+                By clicking Explain, your code is processed ephemerally via cloud AI and never used for training ·{" "}
+                <Link href="/privacy" className="underline hover:text-[#18181B]">
+                  Privacy Policy
+                </Link>
+              </p>
             </div>
           </div>
 

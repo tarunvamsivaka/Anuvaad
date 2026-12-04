@@ -460,7 +460,7 @@ export default function HomePage() {
                   className="w-full flex-1 resize-y rounded-xl border border-[#E6E1D8] bg-white p-3.5 font-mono text-[13px] leading-relaxed text-[#18181B] placeholder:text-[#9CA3AF] focus:border-[#C25934] focus:outline-none"
                 />
 
-                <div className="mt-3 flex justify-end">
+                <div className="mt-3 flex flex-col items-end gap-1.5">
                   <button
                     type="button"
                     onClick={handleExplain}
@@ -479,6 +479,12 @@ export default function HomePage() {
                       </>
                     )}
                   </button>
+                  <p className="text-right text-[11px] text-[#52525B]">
+                    By clicking Explain, your code is processed ephemerally via cloud AI and never used for training ·{" "}
+                    <Link href="/privacy" className="underline hover:text-[#18181B]">
+                      Privacy Policy
+                    </Link>
+                  </p>
                 </div>
               </div>
 

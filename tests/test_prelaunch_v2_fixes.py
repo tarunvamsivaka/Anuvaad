@@ -215,3 +215,85 @@ def test_cache_expire_only_on_first_hit_and_user_stats_prefix_invalidation():
 
     asyncio.run(rc.delete_prefix("user_stats:u@example.com"))
     assert ("delete", ("user_stats:u@example.com:None",)) in calls
+
+
+def test_user_subscription_code_history_opt_in_defaults_true_and_respects_false(monkeypatch):
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from app.models.db_models import UserSubscription
+    from app.repositories import privacy
+
+    engine = create_engine("sqlite:///:memory:")
+    UserSubscription.__table__.create(engine)
+    with Session(engine) as session:
+        sub = UserSubscription(user_email="test@example.com")
+        session.add(sub)
+        session.flush()
+        assert sub.code_history_opt_in is True
+
+    monkeypatch.setattr(
+        privacy,
+        "_get_subscription_row",
+        AsyncMock(return_value=SimpleNamespace(cloud_processing_consent_at=None, code_history_opt_in=False)),
+    ) if hasattr(privacy, "_get_subscription_row") else None
+
+    class FakeResult:
+        def scalar_one_or_none(self):
+            return SimpleNamespace(cloud_processing_consent_at=None, code_history_opt_in=False)
+
+    class FakeSession:
+        async def execute(self, *args, **kwargs):
+            return FakeResult()
+
+    class FakeSessionCtx:
+        async def __aenter__(self):
+            return FakeSession()
+
+        async def __aexit__(self, *args):
+            return False
+
+    monkeypatch.setattr(privacy, "AsyncSessionLocal", lambda: FakeSessionCtx())
+    prefs = asyncio.run(privacy.get_preferences("optout@example.com"))
+    assert prefs["code_history"] is False
+
+
+def test_completion_excludes_cerebras_and_deepseek_by_default(monkeypatch):
+    from unittest.mock import MagicMock
+
+    from app.services.ai import completion
+
+    monkeypatch.delenv("ENABLE_EXTENDED_PROVIDERS", raising=False)
+
+    fake_resp = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content='{"summary":"ok","blocks":[]}'))]
+    )
+    groq_client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=AsyncMock(return_value=fake_resp)))
+    )
+    cerebras_getter = MagicMock(return_value=object())
+    deepseek_getter = MagicMock(return_value=object())
+
+    monkeypatch.setattr(completion, "_gw", lambda name, default: getattr(completion, name, default))
+    monkeypatch.setattr(completion, "_get_groq_client", lambda: groq_client)
+    monkeypatch.setattr(completion, "_get_gemini_client", lambda: None)
+    monkeypatch.setattr(completion, "_get_nvidia_client", lambda: None)
+    monkeypatch.setattr(completion, "_get_openrouter_client", lambda: None)
+    monkeypatch.setattr(completion, "_get_cerebras_client", cerebras_getter)
+    monkeypatch.setattr(completion, "_get_deepseek_client", deepseek_getter)
+    monkeypatch.setattr(completion, "check_and_track_groq_limits", AsyncMock(return_value=True))
+    monkeypatch.setattr(completion, "_inject_symbol_contract", AsyncMock(return_value="sys"))
+
+    text, model = asyncio.run(completion.get_completion(prompt="x = 1", system_instruction="sys", mode="explanation"))
+    assert "ok" in text
+    assert model == "Groq GPT-OSS 120B"
+    cerebras_getter.assert_not_called()
+    deepseek_getter.assert_not_called()
+
+
+def test_v2_zero_billing_routes_not_mounted(monkeypatch):
+    monkeypatch.setenv("ENABLE_ENTERPRISE_ROUTERS", "false")
+    monkeypatch.setenv("ENABLE_BILLING", "false")
+    paths = [getattr(route, "path", "") for route in app.routes]
+    forbidden = [p for p in paths if any(tok in p.lower() for tok in ("/billing", "/stripe", "/razorpay"))]
+    assert forbidden == []

@@ -48,6 +48,7 @@ export default function SavedHistoryPage() {
   const [items, setItems] = useState<HistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
   const [search, setSearch] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -146,7 +147,7 @@ export default function SavedHistoryPage() {
       });
       if (!res.ok) throw new Error("Share failed");
     } catch {
-      toast.error("Could not create a share link right now.");
+      setNotice("Could not create a share link right now.");
       setSharingId(null);
       return;
     }
@@ -176,7 +177,7 @@ export default function SavedHistoryPage() {
       setItems((prev) => prev.filter((item) => item.id !== id));
       toast.success("Removed from Saved");
     } catch {
-      toast.error("Could not delete this item.");
+      setNotice("Could not delete this item.");
     } finally {
       setDeletingId(null);
     }
@@ -254,6 +255,15 @@ export default function SavedHistoryPage() {
             message={loadError}
             onRetry={() => setReloadTick((t) => t + 1)}
             onDismiss={() => setLoadError(null)}
+          />
+        </div>
+      )}
+
+      {!authLoading && !loading && notice && (
+        <div className="mt-6">
+          <NoticeCard
+            message={notice}
+            onDismiss={() => setNotice(null)}
           />
         </div>
       )}

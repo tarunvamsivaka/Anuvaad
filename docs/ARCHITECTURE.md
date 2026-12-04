@@ -50,16 +50,10 @@ graph TD
 - **Dependents:** `app/routers/translate.py`, `app/routers/privacy.py`.
 
 ### 5. Frontend Web Application
-- **Purpose:** Interactive dual-pane translation playground, GitHub PR review UI, repository modernization wizard, and BYOK credential vault.
+- **Purpose:** Calm 3-page editorial V2 web app (`/` Home playground, `/dashboard/translate` Studio, `/dashboard/history` Saved Explanations) with interactive two-way Code ↔ Plain English translation and shareable links.
 - **Location:** `frontend/src/`.
-- **Dependencies:** Next.js 16.3, React 19.2, Tailwind CSS v4, Monaco Editor (`@monaco-editor/react`), Zustand, SWR.
+- **Dependencies:** Next.js 16, React 19, Tailwind CSS v4, native `<textarea>` editors, Lucide icons, Sonner toasts, and Supabase Auth.
 - **Dependents:** End users across mobile, tablet, and desktop browsers.
-
-### 6. Command Line Interface (CLI)
-- **Purpose:** Terminal-based code explanation, single-file and directory translation, topological modernization, and offline cryptographic receipt verification.
-- **Location:** `cli/src/`.
-- **Dependencies:** TypeScript, Commander, Node.js.
-- **Dependents:** Terminal developers, CI/CD automated gates.
 
 ## Data Flow
 1. **Request Intake:** Client submits source code with target language and optional `ephemeral=true` flag.

@@ -29,9 +29,9 @@ Anuvaad is a simple, free web app built for **curious kids (8–15), students, a
 
 Anuvaad routes requests across four free-tier OpenAI-compatible providers in sequence, automatically falling through on any rate limit or provider error:
 
-1. **Groq** (`openai/gpt-oss-120b` → fallback `openai/gpt-oss-20b`)
-2. **Google Gemini** (`gemini-2.5-flash`)
-3. **NVIDIA NIM** (`meta/llama-3.1-8b-instruct`)
+1. **Groq** (`openai/gpt-oss-20b` fast path / `openai/gpt-oss-120b`)
+2. **Google Gemini** (`gemini-3.5-flash-lite`)
+3. **NVIDIA NIM** (`nvidia/nemotron-3.5-lightning-30b-a3b`)
 4. **OpenRouter** (`openrouter/free`)
 
 Generated code is validated with **Tree-sitter** (`app/services/ast_parser.py`) before being returned, and source inputs stream through volatile RAM buffers without being logged to disk.

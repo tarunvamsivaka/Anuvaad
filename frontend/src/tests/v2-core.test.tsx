@@ -46,6 +46,15 @@ int main() {
     expect(detectCodeLanguage("<div>Hello</div>")).toBe("html");
     expect(detectCodeLanguage("SELECT * FROM users;")).toBe("sql");
   });
+
+  it("detects C#, PHP, Ruby, Bash, Kotlin, and CSS", () => {
+    expect(detectCodeLanguage("using System;\nConsole.WriteLine(\"Hi\");")).toBe("csharp");
+    expect(detectCodeLanguage("<?php\n$name = 'Anuvaad';\necho $name;")).toBe("php");
+    expect(detectCodeLanguage("def greet\n  puts 'hi'\nend")).toBe("ruby");
+    expect(detectCodeLanguage("#!/bin/bash\necho \"hello\"")).toBe("bash");
+    expect(detectCodeLanguage("fun main() {\n  val x = 1\n  println(x)\n}")).toBe("kotlin");
+    expect(detectCodeLanguage(".card {\n  color: #18181B;\n}")).toBe("css");
+  });
 });
 
 describe("NoticeCard (Anuvaad V2)", () => {

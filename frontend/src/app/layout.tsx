@@ -70,7 +70,7 @@ export default function RootLayout({
       <body className="min-h-screen bg-[#FAF8F4] text-[#18181B] font-sans antialiased overflow-x-hidden">
         <AuthProvider>
           {children}
-          <Toaster position="bottom-right" richColors />
+          <Toaster position="bottom-right" />
         </AuthProvider>
       </body>
     </html>

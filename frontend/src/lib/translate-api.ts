@@ -16,7 +16,12 @@ export function detectCodeLanguage(code: string): string {
   if (/#include\s*<(stdio|stdlib|string|math|ctype)\.h>|\bprintf\s*\(|\bscanf\s*\(|\bint\s+main\s*\(/.test(sample)) {
     return "c";
   }
-  if (/\b(def |import |elif |lambda |None\b|True\b|False\b)/.test(sample) || /(?:^|[^\w])print\s*\(/.test(sample)) {
+  if (/\b(def |import |elif |lambda |None\b|True\b|False\b)/.test(sample)) {
+    if (/\bimport\s+(Foundation|SwiftUI|UIKit)\b/.test(sample)) return "swift";
+    if (/\bdef\s+\w+[\s\S]*\bend\b/.test(sample)) return "ruby";
+    return "python";
+  }
+  if (/(?:^|[^\w])print\s*\(/.test(sample)) {
     return "python";
   }
   if (/\b(function |const |let |var |=>|console\.log|document\.|async\s+function)\b/.test(sample)) {
@@ -27,14 +32,25 @@ export function detectCodeLanguage(code: string): string {
   if (/\b(fn\s+main|let\s+mut|println!\()\b/.test(sample)) return "rust";
   if (/\b(package\s+main|func\s+main|fmt\.Println)\b/.test(sample)) return "go";
   if (/^\s*(SELECT|INSERT|UPDATE|DELETE|CREATE\s+TABLE)\b/im.test(sample)) return "sql";
+  if (/^#!\/bin\/(ba)?sh/m.test(sample)) return "bash";
+  if (/<\?php|\$[a-zA-Z_]\w*\s*=/.test(sample)) return "php";
+  if (/\b(using\s+System;|Console\.WriteLine)\b|\bnamespace\s+[\w.]+\s*\{/.test(sample)) return "csharp";
+  if (/\bputs\b|\bdef\s+\w+[\s\S]*\bend\b|\.each\s+do\s*\|/.test(sample)) return "ruby";
+  if (/\becho\s+["'$]|\bfi\b|\bdone\b/.test(sample)) return "bash";
+  if (/\bfunc\s+\w+.*->|\blet\s+\w+:\s*String/.test(sample)) return "swift";
+  if (/\bfun\s+main\s*\(|\bval\s+\w+\s*=|\bprintln\(/.test(sample)) return "kotlin";
+  if (/^\s*[.#]?[\w-]+\s*\{[^}]*:\s*[^;]+;/m.test(sample)) return "css";
+  if (/^\s*[\[{]/.test(sample) && /"[^"]+"\s*:/.test(sample)) return "json";
   return "python";
 }
 
-function buildHeaders(accessToken?: string | null): Record<string, string> {
+function buildHeaders(accessToken?: string | null, cloudConsent = false): Record<string, string> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
-    "X-Anuvaad-Cloud-Consent": "true",
   };
+  if (cloudConsent) {
+    headers["X-Anuvaad-Cloud-Consent"] = "true";
+  }
   if (accessToken) {
     headers["Authorization"] = `Bearer ${accessToken}`;
   }
@@ -45,6 +61,7 @@ export interface ExplainCodeResult {
   plain_english: string;
   blocks: TranslateBlock[];
   model_used?: string;
+  history_queued?: boolean;
 }
 
 const SESSION_CACHE_MAX_ENTRIES = 30;
@@ -94,7 +111,7 @@ export async function explainCodeToEnglish(params: {
 
   const res = await fetch("/api/v1/translate/code-to-english", {
     method: "POST",
-    headers: buildHeaders(params.accessToken),
+    headers: buildHeaders(params.accessToken, true),
     body: JSON.stringify({
       raw_code: params.rawCode,
       language: params.language,
@@ -129,7 +146,7 @@ export async function syncEnglishToCode(params: {
 }): Promise<{ updated_code: string; blocks: TranslateBlock[]; model_used?: string }> {
   const res = await fetch("/api/v1/translate/sync", {
     method: "POST",
-    headers: buildHeaders(params.accessToken),
+    headers: buildHeaders(params.accessToken, true),
     body: JSON.stringify({
       original_code: params.originalCode,
       updated_english: params.updatedEnglish,

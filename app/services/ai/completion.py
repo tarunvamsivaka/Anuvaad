@@ -225,28 +225,29 @@ async def get_completion(
             }
         )
 
-    # 6. Optional Cerebras / DeepSeek if configured
-    cerebras_client = _gw("_get_cerebras_client", _get_cerebras_client)()
-    if cerebras_client:
-        candidates.append(
-            {
-                "client": cerebras_client,
-                "model": "llama3.3-70b",
-                "name": "Cerebras Llama 3.3 70B",
-                "json_mode": True,
-            }
-        )
+    # 6. Optional Cerebras / DeepSeek fallback only when explicitly enabled
+    if os.getenv("ENABLE_EXTENDED_PROVIDERS", "false").lower() in ("true", "1", "yes"):
+        cerebras_client = _gw("_get_cerebras_client", _get_cerebras_client)()
+        if cerebras_client:
+            candidates.append(
+                {
+                    "client": cerebras_client,
+                    "model": "llama3.3-70b",
+                    "name": "Cerebras Llama 3.3 70B",
+                    "json_mode": True,
+                }
+            )
 
-    deepseek_client = _gw("_get_deepseek_client", _get_deepseek_client)()
-    if deepseek_client:
-        candidates.append(
-            {
-                "client": deepseek_client,
-                "model": "deepseek-reasoner" if use_r1 else "deepseek-chat",
-                "name": "DeepSeek API",
-                "json_mode": True,
-            }
-        )
+        deepseek_client = _gw("_get_deepseek_client", _get_deepseek_client)()
+        if deepseek_client:
+            candidates.append(
+                {
+                    "client": deepseek_client,
+                    "model": "deepseek-reasoner" if use_r1 else "deepseek-chat",
+                    "name": "DeepSeek API",
+                    "json_mode": True,
+                }
+            )
 
     if not candidates:
         raise HTTPException(status_code=500, detail="No LLM providers configured.")

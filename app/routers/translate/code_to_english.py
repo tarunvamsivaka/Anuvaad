@@ -145,7 +145,10 @@ async def translate_code_to_english_v2(
     key = cache_key(payload.raw_code, payload.language, "code-to-english", f"{model_name}:{tone}")
 
     audit_receipt = generate_audit_receipt(email or "anonymous", payload.raw_code)
-    response_headers = {"X-Anuvaad-Audit-Digest": audit_receipt["audit_digest"]}
+    response_headers = {
+        "X-Anuvaad-Audit-Digest": audit_receipt["audit_digest"],
+        "X-Anuvaad-History-Queued": "true" if can_store_history else "false",
+    }
     if is_ephemeral:
         response_headers["X-Anuvaad-Privacy"] = "ephemeral; application-history-and-cache-skipped"
 
@@ -170,7 +173,10 @@ async def translate_code_to_english_v2(
                     repository_name=payload.repository_name,
                     file_path=payload.file_path,
                 )
-            return JSONResponse(content=cached, headers=response_headers)
+            return JSONResponse(
+                content={**cached, "history_queued": bool(can_store_history)},
+                headers=response_headers,
+            )
 
     background_tasks.add_task(metrics.record_cache_miss)
 
@@ -242,7 +248,10 @@ async def translate_code_to_english_v2(
             del response_text
             del raw
 
-        return JSONResponse(content=response_body, headers=response_headers)
+        return JSONResponse(
+            content={**response_body, "history_queued": bool(can_store_history)},
+            headers=response_headers,
+        )
     except HTTPException:
         raise
     except Exception as e:
