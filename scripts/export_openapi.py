@@ -3,7 +3,7 @@ scripts/export_openapi.py
 
 Phase 4B (Week 8): Interactive Docs Portal & OpenAPI Export.
 Exports the complete OpenAPI 3.1.0 specification for Anuvaad backend services
-to docs/openapi.json and frontend/public/data/openapi.json.
+to docs/openapi.json.
 """
 
 import json
@@ -31,6 +31,5 @@ if __name__ == "__main__":
     export_openapi_schema(
         [
             "docs/openapi.json",
-            "frontend/public/data/openapi.json",
         ]
     )

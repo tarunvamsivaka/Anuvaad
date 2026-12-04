@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { Metadata } from "next";
+import { ArrowLeft, ArrowRight } from "lucide-react";
+import { BrandMark } from "@/components/BrandMark";
 
 export const metadata: Metadata = {
   title: "404 — Page Not Found | Anuvaad",
@@ -9,78 +11,85 @@ export const metadata: Metadata = {
 const CODE_SNIPPETS = [
   {
     lang: "TypeScript",
-    color: "text-violet-400",
-    bg: "bg-violet-500/10",
-    border: "border-violet-500/20",
+    badge: "text-[#B44B27] bg-[#B44B27]/8 border-[#B44B27]/20",
     code: `function findPage(path: string): Page {\n  throw new NotFoundError(\`'\${path}' doesn't exist\`);\n}`,
   },
   {
     lang: "Python",
-    color: "text-blue-400",
-    bg: "bg-blue-500/10",
-    border: "border-blue-500/20",
+    badge: "text-[#2E6F5E] bg-[#2E6F5E]/8 border-[#2E6F5E]/20",
     code: `def find_page(path: str) -> Page:\n    raise PageNotFoundError(f"'{path}' vanished")  # 404`,
   },
   {
     lang: "Go",
-    color: "text-cyan-400",
-    bg: "bg-cyan-500/10",
-    border: "border-cyan-500/20",
+    badge: "text-[#18181B] bg-[#F3EFE7] border-[#E6E1D8]",
     code: `func FindPage(path string) (*Page, error) {\n    return nil, fmt.Errorf("%q: not found", path)\n}`,
   },
 ];
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-50 flex flex-col items-center justify-center px-4 py-24">
-      <div className="max-w-2xl w-full">
-        {/* Breadcrumb path */}
-        <div className="font-mono text-xs text-slate-500 mb-6 tracking-widest uppercase">
-          anuvaad / error / 404
-        </div>
+    <div className="min-h-screen bg-[#FAF8F4] text-[#18181B] flex flex-col items-center justify-center px-4 py-16">
+      <div className="w-full max-w-2xl">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2.5 mb-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B44B27] rounded-lg"
+        >
+          <BrandMark className="h-7 w-7" />
+          <span className="font-serif text-xl font-medium tracking-tight text-[#18181B]">
+            Anuvaad
+          </span>
+        </Link>
 
-        {/* Heading */}
-        <h1 className="font-display text-4xl sm:text-5xl font-black tracking-tight text-white mb-4 [text-wrap:balance]">
-          This page got lost{" "}
-          <span className="text-amber-500">in translation.</span>
-        </h1>
+        <div className="rounded-3xl border border-[#E6E1D8] bg-white p-7 shadow-sm sm:p-10">
+          <div className="font-mono text-xs uppercase tracking-widest text-[#52525B]">
+            404 · Page not found
+          </div>
 
-        <p className="text-slate-400 text-base mb-10 leading-relaxed">
-          The page you&apos;re looking for doesn&apos;t exist. But your code
-          translation probably will.
-        </p>
+          <h1 className="mt-3 font-serif text-3xl sm:text-4xl tracking-tight text-[#18181B]">
+            This page got lost{" "}
+            <span className="italic text-[#B44B27]">in translation.</span>
+          </h1>
 
-        {/* Code blocks — same error, three languages */}
-        <div className="space-y-3 mb-10">
-          {CODE_SNIPPETS.map((s) => (
-            <div
-              key={s.lang}
-              className="rounded-xl bg-slate-900 border border-slate-800 p-4 font-mono text-sm"
-            >
-              <div className={`inline-flex items-center text-[10px] font-bold uppercase tracking-widest mb-3 px-2 py-0.5 rounded border ${s.color} ${s.bg} ${s.border}`}>
-                {s.lang}
+          <p className="mt-3 text-sm sm:text-base text-[#52525B] leading-relaxed">
+            The route you requested doesn&apos;t exist, or it moved when we
+            streamlined the Anuvaad Studio. Your code translations are ready
+            one click away.
+          </p>
+
+          <div className="mt-7 space-y-3">
+            {CODE_SNIPPETS.map((s) => (
+              <div
+                key={s.lang}
+                className="rounded-2xl border border-[#E6E1D8] bg-[#FAF8F4] p-4"
+              >
+                <span
+                  className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider ${s.badge}`}
+                >
+                  {s.lang}
+                </span>
+                <pre className="mt-2.5 font-mono text-xs leading-relaxed text-[#18181B] whitespace-pre overflow-x-auto">
+                  {s.code}
+                </pre>
               </div>
-              <pre className="text-slate-300 text-xs leading-relaxed whitespace-pre overflow-x-auto">
-                {s.code}
-              </pre>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
 
-        {/* CTAs */}
-        <div className="flex flex-col sm:flex-row gap-3">
-          <Link
-            href="/"
-            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full text-sm font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
-          >
-            ← Take me home
-          </Link>
-          <Link
-            href="/dashboard"
-            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full text-sm font-semibold border border-slate-700 text-slate-300 hover:text-white hover:border-slate-600 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
-          >
-            Go to Workbench →
-          </Link>
+          <div className="mt-8 flex flex-col sm:flex-row gap-3">
+            <Link
+              href="/dashboard/translate"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-[#B44B27] px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#9A3D1E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B44B27] focus-visible:ring-offset-2"
+            >
+              Open Studio
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <Link
+              href="/"
+              className="inline-flex items-center justify-center gap-2 rounded-full border border-[#E6E1D8] bg-[#FAF8F4] px-6 py-3 text-sm font-semibold text-[#18181B] transition-colors hover:bg-[#F3EFE7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B44B27] focus-visible:ring-offset-2"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Back to home
+            </Link>
+          </div>
         </div>
       </div>
     </div>

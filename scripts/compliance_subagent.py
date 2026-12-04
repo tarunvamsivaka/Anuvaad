@@ -211,11 +211,13 @@ class ComplianceSubagent:
             log_output(f"  {YELLOW}⚠{RESET} Could not query metrics: {e}")
 
     def audit_link_integrity(self):
-        log_output("Auditing Content & Link Integrity of static legal pages...", "LINKS")
+        log_output("Auditing Content & Link Integrity of V2 Next.js legal routes...", "LINKS")
         root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
         files_to_check = {
-            "privacy.html": os.path.join(root_dir, "privacy.html"),
-            "terms.html": os.path.join(root_dir, "terms.html"),
+            "frontend/src/app/privacy/page.tsx": os.path.join(
+                root_dir, "frontend", "src", "app", "privacy", "page.tsx"
+            ),
+            "frontend/src/app/terms/page.tsx": os.path.join(root_dir, "frontend", "src", "app", "terms", "page.tsx"),
         }
 
         # Find absolute/relative links matching index.html, privacy.html, terms.html
@@ -224,21 +226,13 @@ class ComplianceSubagent:
         for name, path in files_to_check.items():
             if not os.path.exists(path):
                 self.failed_checks += 1
-                self.findings.append(f"FAIL: Legal file {name} is missing in root workspace.")
+                self.findings.append(f"FAIL: Legal route {name} is missing in workspace.")
                 log_output(f"{RED}✗{RESET} Missing file: {name}", "ERROR")
                 continue
 
             self.passed_checks += 1
             with open(path, encoding="utf-8") as f:
                 content = f.read()
-
-            # Audit language attribute
-            if 'lang="en"' in content:
-                self.passed_checks += 1
-            else:
-                self.warnings += 1
-                self.findings.append(f"WARNING: {name} is missing a descriptive lang attribute on root element.")
-                log_output(f"  {YELLOW}⚠{RESET} {name} missing lang='en'")
 
             # Search for legacy links that should be replaced with Next.js pathnames
             matches = broken_pattern.findall(content)

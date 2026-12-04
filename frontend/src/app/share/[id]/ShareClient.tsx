@@ -90,7 +90,7 @@ export default function SharedTranslationClient({
             </p>
             <Link
               href="/dashboard/translate"
-              className="mt-5 inline-block rounded-full bg-[#C25934] px-5 py-2 text-sm font-semibold text-white"
+              className="mt-5 inline-block rounded-full bg-[#B44B27] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#9A3D1E]"
             >
               Open Studio
             </Link>
@@ -121,7 +121,7 @@ export default function SharedTranslationClient({
           </div>
           <Link
             href="/dashboard/translate"
-            className="rounded-full bg-[#18181B] px-5 py-2 text-xs font-semibold text-white hover:bg-[#C25934]"
+            className="rounded-full bg-[#18181B] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#B44B27]"
           >
             Try in Studio
           </Link>

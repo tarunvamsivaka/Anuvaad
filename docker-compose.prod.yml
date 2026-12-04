@@ -257,7 +257,7 @@ services:
     image: ghcr.io/berriai/litellm:main-latest
     container_name: anuvaad-litellm-prod
     volumes:
-      - ./infrastructure/litellm_config.yaml:/app/config.yaml:ro
+      # V2 uses direct 4-provider failover in app/services/ai/completion.py (infrastructure/litellm_config.yaml removed)
       - litellm_data:/app/data
     command: --config /app/config.yaml --port 4000 --num_workers 4
     environment:

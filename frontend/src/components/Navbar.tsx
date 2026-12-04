@@ -74,7 +74,7 @@ export function Navbar() {
             <div className="flex items-center gap-2">
               <span
                 title={user.email || "Signed in"}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E6E1D8] bg-[#C25934] text-xs font-semibold text-white"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E6E1D8] bg-[#B44B27] text-xs font-semibold text-white"
               >
                 {initials}
               </span>
@@ -89,7 +89,7 @@ export function Navbar() {
           ) : (
             <Link
               href="/signin"
-              className="whitespace-nowrap rounded-full bg-[#18181B] px-4 py-1.5 text-xs sm:text-sm font-medium text-white transition-colors hover:bg-[#C25934] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C25934]"
+              className="whitespace-nowrap rounded-full bg-[#18181B] px-4 py-1.5 text-xs sm:text-sm font-medium text-white transition-colors hover:bg-[#B44B27] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B44B27]"
             >
               Sign in
             </Link>

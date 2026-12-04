@@ -315,7 +315,7 @@ export default function HomePage() {
               <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
                 <a
                   href="#playground"
-                  className="inline-flex items-center gap-2 rounded-full bg-[#C25934] px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#A84927] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C25934] focus-visible:ring-offset-2"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#B44B27] px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#9A3D1E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B44B27] focus-visible:ring-offset-2"
                 >
                   Try it right below
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -465,7 +465,7 @@ export default function HomePage() {
                     type="button"
                     onClick={handleExplain}
                     disabled={isExplaining}
-                    className="inline-flex items-center gap-2 rounded-full bg-[#C25934] px-5 py-2 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-[#A84927] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C25934]"
+                    className="inline-flex items-center gap-2 rounded-full bg-[#B44B27] px-5 py-2 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-[#9A3D1E] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B44B27]"
                   >
                     {isExplaining ? (
                       <>

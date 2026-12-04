@@ -233,7 +233,7 @@ export default function SavedHistoryPage() {
           <div className="mt-6 flex items-center justify-center gap-3">
             <Link
               href="/signin?redirectTo=/dashboard/history"
-              className="rounded-full bg-[#C25934] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#A84927]"
+              className="rounded-full bg-[#B44B27] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#9A3D1E]"
             >
               Sign in
             </Link>
@@ -275,7 +275,7 @@ export default function SavedHistoryPage() {
           <div className="mt-6">
             <Link
               href="/dashboard/translate"
-              className="inline-flex items-center gap-2 rounded-full bg-[#C25934] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#A84927]"
+              className="inline-flex items-center gap-2 rounded-full bg-[#B44B27] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#9A3D1E]"
             >
               Open Studio
               <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -333,7 +333,7 @@ export default function SavedHistoryPage() {
                   <button
                     type="button"
                     onClick={() => handleOpenInStudio(item)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#18181B] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#C25934]"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#18181B] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#B44B27]"
                   >
                     Open in Studio
                     <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />

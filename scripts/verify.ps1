@@ -48,7 +48,9 @@ if (-not (Test-Path (Join-Path $frontendRoot "node_modules"))) {
 $testEnvironment = @{
     TESTING = "true"
     GROQ_API_KEY = "test_key_for_ci"
-    DEEPSEEK_API_KEY = "test_key_for_ci"
+    GEMINI_API_KEY = "test_key_for_ci"
+    NVIDIA_API_KEY = "test_key_for_ci"
+    OPENROUTER_API_KEY = "test_key_for_ci"
     SUPABASE_URL = "https://placeholder.supabase.co"
     SUPABASE_ANON_KEY = "placeholder_key_for_ci"
     SUPABASE_SERVICE_ROLE_KEY = "placeholder_service_key_for_ci"

@@ -83,7 +83,7 @@ export default function SignUpPage() {
             </p>
             <Link
               href="/signin"
-              className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#C25934] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#A84927]"
+              className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#B44B27] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#9A3D1E]"
             >
               Back to Sign in
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -190,7 +190,7 @@ export default function SignUpPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-[#C25934] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#A84927] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C25934]"
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-[#B44B27] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#9A3D1E] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B44B27]"
               >
                 {loading ? (
                   <>

@@ -1,64 +1,45 @@
-import { Skeleton } from "@/components/ui/skeleton";
-import { Card } from "@/components/ui/card";
-
 export default function DashboardLoading() {
   return (
-    <div className="min-h-screen dashboard-bg">
-      <div className="topbar px-6 py-2 flex items-center justify-between border-b border-border-subtle bg-surface-low/80 backdrop-blur-md sticky top-0 z-20">
-        <Skeleton className="h-6 w-32 skeleton-pulse rounded-md" />
-        <Skeleton className="h-8 w-8 rounded-lg skeleton-pulse" />
+    <div className="min-h-screen bg-[#FAF8F4]">
+      <div className="sticky top-0 z-20 flex items-center justify-between border-b border-[#E6E1D8] bg-[#FAF8F4]/90 px-6 py-3 backdrop-blur-md">
+        <div className="h-6 w-32 animate-pulse rounded-lg bg-[#F3EFE7]" />
+        <div className="h-8 w-8 animate-pulse rounded-full bg-[#F3EFE7]" />
       </div>
 
-      <div className="p-5 lg:p-6 space-y-5 max-w-[1400px] mx-auto">
+      <div className="mx-auto max-w-6xl space-y-6 p-5 lg:p-8">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
-            <Card key={i} className="dashboard-card p-5 border-border-faint">
+            <div
+              key={i}
+              className="rounded-3xl border border-[#E6E1D8] bg-white p-5 shadow-sm"
+            >
               <div className="flex items-start justify-between">
-                <Skeleton className="h-3 w-24 skeleton-pulse" />
-                <Skeleton className="h-8 w-8 rounded-lg skeleton-pulse" />
+                <div className="h-3 w-24 animate-pulse rounded bg-[#F3EFE7]" />
+                <div className="h-8 w-8 animate-pulse rounded-xl bg-[#F3EFE7]" />
               </div>
-              <Skeleton className="mt-4 h-8 w-16 skeleton-pulse" />
-              <Skeleton className="mt-2 h-3 w-32 skeleton-pulse" />
-            </Card>
+              <div className="mt-4 h-7 w-16 animate-pulse rounded bg-[#F3EFE7]" />
+              <div className="mt-2 h-3 w-32 animate-pulse rounded bg-[#F3EFE7]" />
+            </div>
           ))}
         </div>
 
-        <div className="grid gap-5 xl:grid-cols-12">
-          <div className="xl:col-span-4 space-y-5">
-            <Card className="dashboard-card p-5 h-64 border-border-faint">
-              <Skeleton className="h-4 w-32 mb-4 skeleton-pulse" />
-              <div className="space-y-3">
-                {[1, 2, 3].map(i => <Skeleton key={i} className="h-12 w-full skeleton-pulse" />)}
-              </div>
-            </Card>
-            <Card className="dashboard-card p-5 h-48 border-border-faint">
-              <Skeleton className="h-4 w-24 mb-6 skeleton-pulse" />
-              <div className="flex items-end gap-2 justify-between">
-                {[1, 2, 3, 4, 5, 6, 7].map((i) => (
-                  <div key={i} className="flex flex-col items-center gap-2">
-                    <Skeleton className="w-6 h-24 skeleton-pulse rounded-t-sm" />
-                    <Skeleton className="w-6 h-2 skeleton-pulse" />
-                  </div>
-                ))}
-              </div>
-            </Card>
-          </div>
-          <div className="xl:col-span-8 space-y-5">
-            <Card className="dashboard-card p-5 min-h-[400px] border-border-faint">
-              <Skeleton className="h-4 w-40 mb-6 skeleton-pulse" />
+        <div className="grid gap-5 lg:grid-cols-2">
+          {[1, 2].map((panel) => (
+            <div
+              key={panel}
+              className="min-h-[380px] rounded-3xl border border-[#E6E1D8] bg-white p-6 shadow-sm"
+            >
+              <div className="mb-6 h-4 w-40 animate-pulse rounded bg-[#F3EFE7]" />
               <div className="space-y-4">
-                {[1, 2, 3, 4].map(i => (
-                  <div key={i} className="flex gap-4">
-                    <Skeleton className="h-12 w-12 rounded-xl skeleton-pulse shrink-0" />
-                    <div className="space-y-2 flex-1">
-                      <Skeleton className="h-4 w-full skeleton-pulse" />
-                      <Skeleton className="h-3 w-1/3 skeleton-pulse" />
-                    </div>
-                  </div>
+                {[1, 2, 3, 4].map((row) => (
+                  <div
+                    key={row}
+                    className="h-12 w-full animate-pulse rounded-2xl bg-[#F3EFE7]"
+                  />
                 ))}
               </div>
-            </Card>
-          </div>
+            </div>
+          ))}
         </div>
       </div>
     </div>

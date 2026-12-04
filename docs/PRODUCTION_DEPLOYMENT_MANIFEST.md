@@ -39,8 +39,10 @@ print('METRICS_PASSWORD=' + secrets.token_urlsafe(24))
 | Key | Example / Recommended Value | Notes |
 | :--- | :--- | :--- |
 | `ENV` | `production` | Enables production security checks and disables debug endpoints |
-| `GROQ_API_KEY` | `gsk_...` | Primary tier AI inference key from console.groq.com |
-| `DEEPSEEK_API_KEY` | `sk-...` | Fallback tier AI inference key from platform.deepseek.com |
+| `GROQ_API_KEY` | `gsk_...` | Primary tier AI inference key (`openai/gpt-oss-20b` / `120b`) from console.groq.com |
+| `GEMINI_API_KEY` | `AIza...` | Fallback #1 AI inference key (`gemini-3.5-flash-lite`) from aistudio.google.com |
+| `NVIDIA_API_KEY` | `nvapi-...` | Fallback #2 AI inference key (`nvidia/nemotron-3.5-lightning-30b-a3b`) from build.nvidia.com |
+| `OPENROUTER_API_KEY` | `sk-or-...` | Fallback #3 AI inference key (`openrouter/free`) from openrouter.ai |
 | `DATABASE_URL` | `postgresql+asyncpg://postgres:[PASS]@[HOST]:5432/postgres` | Direct connection from Supabase Database Settings |
 | `DATABASE_POOL_URL` | `postgresql+asyncpg://postgres:[PASS]@[HOST]:6543/postgres?pgbouncer=true` | PgBouncer pooled connection from Supabase |
 | `SUPABASE_URL` | `https://[PROJECT-ID].supabase.co` | Supabase API Settings |

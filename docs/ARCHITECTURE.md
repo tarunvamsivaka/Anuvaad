@@ -12,12 +12,11 @@ graph TD
     Gateway --> Auth["Supabase Auth / JWT Validation"]
     Gateway --> Quota["Token Bucket Concurrency & Quota Service (Redis / In-Memory LRU)"]
     Gateway --> AST["Tree-sitter AST Parser Engine (9 languages)"]
-    AST --> Cascade["5-Tier AI Gateway Routing Cascade"]
-    Cascade --> T1["Tier 1: Cerebras Cloud (Llama 3.3 70B via LPU)"]
-    Cascade --> T2["Tier 2: Google Gemini (gemini-2.0-flash)"]
-    Cascade --> T3["Tier 3: DeepSeek Direct (deepseek-chat V3/R1)"]
-    Cascade --> T4["Tier 4: Groq Cloud (Llama 3.3 70B & 8B Fallback)"]
-    Cascade --> T5["Tier 5: OpenRouter (X-Data-Collection: deny)"]
+    AST --> Cascade["4-Provider AI Gateway Failover Chain"]
+    Cascade --> T1["Primary: Groq (openai/gpt-oss-20b fast path / openai/gpt-oss-120b)"]
+    Cascade --> T2["Fallback #1: Google Gemini (gemini-3.5-flash-lite)"]
+    Cascade --> T3["Fallback #2: NVIDIA NIM (nvidia/nemotron-3.5-lightning-30b-a3b)"]
+    Cascade --> T4["Fallback #3: OpenRouter (openrouter/free, X-Data-Collection: deny)"]
     Cascade --> Local["Local Airgap: Ollama (AIRGAP_MODE=1)"]
     Gateway --> DB["Supabase PostgreSQL (Alembic 019 Head)"]
     Gateway --> Billing["Stripe Hosted Checkout & Webhooks"]
@@ -38,10 +37,10 @@ graph TD
 - **Dependencies:** `tree-sitter`, `tree-sitter-language-pack`, individual language grammars (Python, Go, TypeScript/JS, Rust, Java, C#, Ruby, PHP).
 - **Dependents:** `app/services/ai/completion.py`, `app/services/verification/equivalence_harness.py`, `app/services/sandbox/self_healing_agent.py`.
 
-### 3. 5-Tier AI Gateway Cascade
-- **Purpose:** Routes completion and streaming requests sequentially across free-tier inference providers with zero data retention headers.
-- **Location:** `app/services/ai/completion.py`, `app/services/ai/streaming.py`, `app/services/ai/clients.py`.
-- **Dependencies:** `openai` SDK (compatible clients for Cerebras, Groq, DeepSeek, OpenRouter), Google GenAI SDK.
+### 3. 4-Provider AI Gateway Failover Chain
+- **Purpose:** Routes completion requests sequentially across free-tier inference providers with zero data retention headers.
+- **Location:** `app/services/ai/completion.py`, `app/services/ai/clients.py`.
+- **Dependencies:** `openai` SDK (compatible clients for Groq, NVIDIA NIM, OpenRouter), Google GenAI SDK (`gemini-3.5-flash-lite`).
 - **Dependents:** All translation and modernization routers.
 
 ### 4. Zero Code Retention (ZDR) & Privacy Engine
@@ -66,18 +65,17 @@ graph TD
 1. **Request Intake:** Client submits source code with target language and optional `ephemeral=true` flag.
 2. **AST Analysis:** `ast_parser.analyze()` runs off-thread (`asyncio.to_thread`), extracting functions, classes, and exported symbols.
 3. **Symbol Contract Injection:** AST symbol contract is appended to system instructions to prevent LLM hallucination or signature drift.
-4. **Cascade Dispatch:** 5-tier gateway cascades across Tier 1 (Cerebras) → Tier 2 (Gemini) → Tier 3 (DeepSeek) → Tier 4 (Groq) → Tier 5 (OpenRouter).
+4. **Cascade Dispatch:** 4-provider gateway fails over across Primary (Groq) → Fallback #1 (Google Gemini) → Fallback #2 (NVIDIA NIM) → Fallback #3 (OpenRouter).
 5. **AST Verification:** Translated output is parsed by Tree-sitter to confirm syntax valid (`node.has_error == False`) and calculate structural similarity.
 6. **Cryptographic Receipt:** Deterministic HMAC-SHA256 digest is generated and returned with response headers. Volatile code buffers are zeroed/garbage-collected.
 
 ## Integration Points
 | External Service | Type | Purpose | Authentication |
 | :--- | :--- | :--- | :--- |
-| **Cerebras Cloud** | AI Inference API | Tier 1 ultra-fast LPU inference (Llama 3.3 70B) | Bearer Token (`CEREBRAS_API_KEY`) |
-| **Google Gemini API** | AI Inference API | Tier 2 multimodal and reasoning fallback (gemini-2.0-flash) | API Key (`GEMINI_API_KEY`) |
-| **DeepSeek API** | AI Inference API | Tier 3 direct code reasoning fallback (deepseek-chat) | Bearer Token (`DEEPSEEK_API_KEY`) |
-| **Groq Cloud** | AI Inference API | Tier 4 high-speed inference fallback (Llama 3.3 70B & 8B) | Bearer Token (`GROQ_API_KEY`) |
-| **OpenRouter** | AI Inference API | Tier 5 free tier fallback with `X-Data-Collection: "deny"` | Bearer Token (`OPENROUTER_API_KEY`) |
+| **Groq Cloud** | AI Inference API | Primary ultra-fast inference (`openai/gpt-oss-20b` fast path / `openai/gpt-oss-120b`) | Bearer Token (`GROQ_API_KEY`) |
+| **Google Gemini API** | AI Inference API | Fallback #1 reasoning (`gemini-3.5-flash-lite`) | API Key (`GEMINI_API_KEY`) |
+| **NVIDIA NIM** | AI Inference API | Fallback #2 inference (`nvidia/nemotron-3.5-lightning-30b-a3b`) | Bearer Token (`NVIDIA_API_KEY`) |
+| **OpenRouter** | AI Inference API | Fallback #3 free tier (`openrouter/free` with `X-Data-Collection: "deny"`) | Bearer Token (`OPENROUTER_API_KEY`) |
 | **Supabase PostgreSQL** | Relational Database | Relational models, user accounts, privacy settings | SSL connection URI (`DATABASE_URL`) |
 | **Upstash Redis** | Cache & Rate Limiting | Distributed token bucket quota tracking | Redis TLS URI (`REDIS_URL`) |
 | **Stripe** | Payment Gateway | Hosted checkout, customer portal, webhook events | Secret Key & Webhook Signature |

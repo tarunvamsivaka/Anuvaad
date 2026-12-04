@@ -21,8 +21,8 @@
 | `alembic` | `>=1.13.0` | Database schema migrations |
 | `tree-sitter` | `>=0.23.0` | Deterministic concrete syntax tree and AST analysis |
 | `tree-sitter-language-pack` | `>=1.20.0` | Universal multi-language grammar parser fallback |
-| `openai` | `>=1.40.0` | Client for Cerebras, DeepSeek, Groq, OpenRouter |
-| `google-genai` | `>=0.1.0` | Client for Google Gemini 2.0 Flash |
+| `openai` | `>=1.40.0` | Client for Groq, NVIDIA NIM, OpenRouter |
+| `google-genai` | `>=0.1.0` | Client for Google Gemini (`gemini-3.5-flash-lite`) |
 | `redis` | `>=5.0.0` | Redis client for token bucket quotas and cache |
 | `stripe` | `>=10.0.0` | Stripe payment checkout and webhook verification |
 | `cryptography` | `>=42.0.0` | AES-GCM and Fernet envelope encryption |
@@ -62,11 +62,10 @@
 | **Next.js Frontend** | Vercel | Edge Network & Serverless Hosting |
 | **PostgreSQL Database** | Supabase | Free Tier (500MB DB, pgvector, SSL enabled) |
 | **Distributed Cache** | Upstash Redis | Free Serverless Tier (10,000 req/day) |
-| **AI Gateway Tier 1** | Cerebras Cloud | Free Tier (~1M tokens/day LPU inference) |
-| **AI Gateway Tier 2** | Google Gemini API | Free Tier (1M TPM gemini-2.0-flash) |
-| **AI Gateway Tier 3** | DeepSeek Direct | Free / Credits Tier |
-| **AI Gateway Tier 4** | Groq Cloud | Free Tier (Llama 3.3 70B & 8B instant) |
-| **AI Gateway Tier 5** | OpenRouter | Free Models (with `X-Data-Collection: "deny"`) |
+| **AI Gateway Primary** | Groq Cloud | Free Tier (`openai/gpt-oss-20b` fast path / `openai/gpt-oss-120b`) |
+| **AI Gateway Fallback #1** | Google Gemini API | Free Tier (`gemini-3.5-flash-lite`) |
+| **AI Gateway Fallback #2** | NVIDIA NIM | Free Tier (`nvidia/nemotron-3.5-lightning-30b-a3b`) |
+| **AI Gateway Fallback #3** | OpenRouter | Free Models (`openrouter/free` with `X-Data-Collection: "deny"`) |
 | **Airgap Local Fallback** | Local Ollama | On-Premise / Localhost (`127.0.0.1:11434`) |
 
 ## Key Configuration Variables
@@ -77,11 +76,10 @@
 | `SUPABASE_JWT_SECRET` | Secret for decoding Supabase auth tokens | Yes | Yes |
 | `AUDIT_HMAC_SECRET` | Secret key for generating ZDR audit receipts | Yes | Yes |
 | `HISTORY_ENCRYPTION_KEY` | Master Fernet/AES key for opt-in encrypted history | Yes | Yes |
-| `CEREBRAS_API_KEY` | Cerebras Cloud API key (Tier 1) | Optional | Yes |
-| `GEMINI_API_KEY` | Google Gemini API key (Tier 2) | Optional | Yes |
-| `DEEPSEEK_API_KEY` | DeepSeek Direct API key (Tier 3) | Optional | Yes |
-| `GROQ_API_KEY` | Groq Cloud API key (Tier 4) | Optional | Yes |
-| `OPENROUTER_API_KEY` | OpenRouter API key (Tier 5) | Optional | Yes |
+| `GROQ_API_KEY` | Groq Cloud API key (Primary) | Yes | Yes |
+| `GEMINI_API_KEY` | Google Gemini API key (Fallback #1) | Optional | Yes |
+| `NVIDIA_API_KEY` | NVIDIA NIM API key (Fallback #2) | Optional | Yes |
+| `OPENROUTER_API_KEY` | OpenRouter API key (Fallback #3) | Optional | Yes |
 | `STRIPE_SECRET_KEY` | Stripe secret key for payment processing | Yes | Yes |
 | `STRIPE_WEBHOOK_SECRET`| Stripe webhook signature verification key | Yes | Yes |
 | `TESTING` | Set to `"true"` to run local mock test harnesses | No | No |

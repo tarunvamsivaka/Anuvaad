@@ -31,12 +31,18 @@ services:
         value: production
 
       # ── REQUIRED: Set all values below in Render Dashboard → Environment ─
-      # ── AI Models ────────────────────────────────────────────────────────
+      # ── AI Models (4-Provider V2 Failover Chain) ─────────────────────────
       - key: GROQ_API_KEY
-        sync: false          # Must be set manually in the Render Dashboard
+        sync: false          # Primary — Must be set manually in Render Dashboard
 
-      - key: DEEPSEEK_API_KEY
-        sync: false
+      - key: GEMINI_API_KEY
+        sync: false          # Fallback #1 (gemini-3.5-flash-lite)
+
+      - key: NVIDIA_API_KEY
+        sync: false          # Fallback #2 (nvidia/nemotron-3.5-lightning-30b-a3b)
+
+      - key: OPENROUTER_API_KEY
+        sync: false          # Fallback #3 (openrouter/free)
 
       # ── Supabase ─────────────────────────────────────────────────────────
       # Get from: Supabase Dashboard → Settings → API
@@ -87,10 +93,6 @@ services:
         sync: false
 
       - key: GITHUB_CLIENT_SECRET
-        sync: false
-
-      # ── Optional: LLM Fallback ────────────────────────────────────────────
-      - key: OPENROUTER_API_KEY
         sync: false
 
       # ── Optional: Error Monitoring ────────────────────────────────────────
