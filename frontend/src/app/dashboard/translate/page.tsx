@@ -20,40 +20,66 @@ import { NoticeCard } from "@/components/NoticeCard";
 import { LanguageSelectPill } from "@/components/LanguageSelectPill";
 import { StagedProgressBanner } from "@/components/StagedProgressBanner";
 import { triggerWarmupIfStale } from "@/components/EdgeWarmup";
-import {
-  detectCodeLanguage,
-  explainCodeToEnglish,
-  syncEnglishToCode,
-  type TranslateBlock,
-} from "@/lib/translate-api";
+import { explainCodeToEnglish } from "@/lib/translate-api";
+import { useTranslationWorkbench } from "@/hooks/useTranslationWorkbench";
 
 export default function StudioPage() {
   const { user, session } = useAuth();
-  const [tone, setTone] = useState<"simple" | "student">("simple");
-  const [languageOverride, setLanguageOverride] = useState<string>("auto");
   const [englishView, setEnglishView] = useState<"edit" | "steps">("edit");
-  const [code, setCode] = useState<string>(
-    `# Paste any code here to read it in plain English!\nname = "Maya"\nprint("Hello, " + name + "!")`
-  );
-  const [english, setEnglish] = useState<string>("");
-  const [blocks, setBlocks] = useState<TranslateBlock[]>([]);
   const [activeStepId, setActiveStepId] = useState<string | null>(null);
   const [exampleTrace, setExampleTrace] = useState<string | null>(null);
   const [isExampleLoading, setIsExampleLoading] = useState(false);
-  const [isExplaining, setIsExplaining] = useState(false);
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [flashCode, setFlashCode] = useState(false);
-  const [flashEnglish, setFlashEnglish] = useState(false);
-  const [copiedPane, setCopiedPane] = useState<"code" | "english" | null>(null);
   const [previousCode, setPreviousCode] = useState<string | null>(null);
-  const [saveStatus, setSaveStatus] = useState<"idle" | "saved">("idle");
-  const [notice, setNotice] = useState<{
-    message: string;
-    action: "explain" | "sync" | "example";
-  } | null>(null);
 
-  const detectedLanguage = detectCodeLanguage(code);
-  const effectiveLanguage = languageOverride === "auto" ? detectedLanguage : languageOverride;
+  const {
+    code,
+    setCode,
+    english,
+    setEnglish,
+    language: languageOverride,
+    detectedLanguage,
+    effectiveLanguage,
+    tone,
+    setTone,
+    blocks,
+    loadingExplain: isExplaining,
+    loadingSync: isSyncing,
+    errorNotice: notice,
+    setErrorNotice: setNotice,
+    statusNotice: saveStatus,
+    flashCode,
+    flashEnglish,
+    copiedPane,
+    handleCodeChange,
+    handleLanguageChange: setLanguageOverride,
+    handleExplain,
+    handleSync,
+    handleResetBlank,
+    handleCopy,
+  } = useTranslationWorkbench({
+    initialCode: `# Paste any code here to read it in plain English!\nname = "Maya"\nprint("Hello, " + name + "!")`,
+    accessToken: session?.access_token,
+    isAuthenticated: Boolean(user),
+    onExplainSuccess: (res) => {
+      setActiveStepId(res.blocks?.[0]?.id ?? null);
+      if (user && session?.access_token) {
+        if (res.history_queued !== false) {
+          toast.success("Explained — saving to Saved");
+        } else {
+          toast.success("Explained (history saving is off)");
+        }
+      } else {
+        toast.success("Explained!");
+      }
+    },
+    onSyncSuccess: () => {
+      if (user && session?.access_token) {
+        toast.success("Code updated and auto-saved to Saved!");
+      } else {
+        toast.success("Code updated!");
+      }
+    },
+  });
 
   // Load saved item from History ("Open in Studio") or URL query params
   useEffect(() => {
@@ -76,107 +102,20 @@ export default function StudioPage() {
     const params = new URLSearchParams(window.location.search);
     const qCode = params.get("code");
     if (qCode) setCode(qCode);
-  }, []);
-
-  useEffect(() => {
-    if (!flashCode) return;
-    const t = setTimeout(() => setFlashCode(false), 950);
-    return () => clearTimeout(t);
-  }, [flashCode]);
-
-  useEffect(() => {
-    if (!flashEnglish) return;
-    const t = setTimeout(() => setFlashEnglish(false), 950);
-    return () => clearTimeout(t);
-  }, [flashEnglish]);
+  }, [setCode, setEnglish, setLanguageOverride]);
 
   function handleNewBlank() {
-    setCode("");
+    handleResetBlank();
     setPreviousCode(null);
-    setEnglish("");
-    setBlocks([]);
     setActiveStepId(null);
     setExampleTrace(null);
-    setLanguageOverride("auto");
     setEnglishView("edit");
-    setSaveStatus("idle");
-    setNotice(null);
-  }
-
-  async function handleExplain() {
-    if (!code.trim()) {
-      setNotice({ message: "Paste some code first so I can explain it.", action: "explain" });
-      return;
-    }
-    setNotice(null);
-    setIsExplaining(true);
-    try {
-      const res = await explainCodeToEnglish({
-        rawCode: code,
-        language: effectiveLanguage,
-        tone,
-        accessToken: session?.access_token,
-      });
-      setEnglish(res.plain_english);
-      setBlocks(Array.isArray(res.blocks) ? res.blocks : []);
-      setActiveStepId(res.blocks?.[0]?.id ?? null);
-      setFlashEnglish(true);
-      if (user && session?.access_token) {
-        if (res.history_queued !== false) {
-          setSaveStatus("saved");
-          toast.success("Explained — saving to Saved");
-        } else {
-          setSaveStatus("idle");
-          toast.success("Explained (history saving is off)");
-        }
-      } else {
-        toast.success("Explained!");
-      }
-    } catch (err) {
-      setNotice({
-        message: err instanceof Error ? err.message : "Could not explain this code right now.",
-        action: "explain",
-      });
-    } finally {
-      setIsExplaining(false);
-    }
   }
 
   async function handleUpdateCode() {
-    if (!english.trim()) {
-      setNotice({ message: "Write or edit the plain English first.", action: "sync" });
-      return;
-    }
-    setNotice(null);
-    setIsSyncing(true);
-    try {
-      const res = await syncEnglishToCode({
-        originalCode: code || "# empty",
-        updatedEnglish: english,
-        language: effectiveLanguage,
-        tone,
-        accessToken: session?.access_token,
-      });
-      setPreviousCode(code);
-      setCode(res.updated_code);
-      if (Array.isArray(res.blocks) && res.blocks.length > 0) {
-        setBlocks(res.blocks);
-      }
-      setFlashCode(true);
-      if (user && session?.access_token) {
-        setSaveStatus("saved");
-        toast.success("Code updated and auto-saved to Saved!");
-      } else {
-        toast.success("Code updated!");
-      }
-    } catch (err) {
-      setNotice({
-        message: err instanceof Error ? err.message : "Could not update the code right now.",
-        action: "sync",
-      });
-    } finally {
-      setIsSyncing(false);
-    }
+    await handleSync({
+      onBeforeCodeUpdate: (prev) => setPreviousCode(prev),
+    });
   }
 
   async function handleTryExample() {
@@ -202,13 +141,6 @@ export default function StudioPage() {
     } finally {
       setIsExampleLoading(false);
     }
-  }
-
-  async function handleCopy(which: "code" | "english", value: string) {
-    if (!value) return;
-    await navigator.clipboard.writeText(value);
-    setCopiedPane(which);
-    setTimeout(() => setCopiedPane(null), 1600);
   }
 
   return (
@@ -338,7 +270,7 @@ export default function StudioPage() {
             <textarea
               aria-label="Your Code"
               value={code}
-              onChange={(e) => setCode(e.target.value)}
+              onChange={(e) => handleCodeChange(e.target.value)}
               onFocus={triggerWarmupIfStale}
               onKeyDown={(e) => {
                 if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {

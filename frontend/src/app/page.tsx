@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Copy, Check, ArrowRight, ArrowLeft, Sparkles, Loader2 } from "lucide-react";
@@ -22,11 +22,7 @@ import {
   StepMagicPencilDoodle,
 } from "@/components/EditorialDoodles";
 import { useAuth } from "@/lib/auth-context";
-import {
-  detectCodeLanguage,
-  explainCodeToEnglish,
-  syncEnglishToCode,
-} from "@/lib/translate-api";
+import { useTranslationWorkbench } from "@/hooks/useTranslationWorkbench";
 
 interface PresetItem {
   id: string;
@@ -167,32 +163,46 @@ Step by step:
 export default function HomePage() {
   const { user, session } = useAuth();
   const [activePresetId, setActivePresetId] = useState<string>(PRESETS[0].id);
-  const [tone, setTone] = useState<"simple" | "student">("simple");
-  const [languageOverride, setLanguageOverride] = useState<string>("auto");
-  const [code, setCode] = useState<string>(PRESETS[0].code);
-  const [english, setEnglish] = useState<string>(PRESETS[0].simpleEnglish);
-  const [isExplaining, setIsExplaining] = useState(false);
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [flashCode, setFlashCode] = useState(false);
-  const [flashEnglish, setFlashEnglish] = useState(false);
-  const [copiedPane, setCopiedPane] = useState<"code" | "english" | null>(null);
-  const [notice, setNotice] = useState<{ message: string; action: "explain" | "sync" } | null>(null);
 
-  const detectedLanguage = detectCodeLanguage(code);
-  const effectiveLanguage = languageOverride === "auto" ? detectedLanguage : languageOverride;
+  const {
+    code,
+    setCode,
+    english,
+    setEnglish,
+    language: languageOverride,
+    detectedLanguage,
+    tone,
+    setTone,
+    loadingExplain: isExplaining,
+    loadingSync: isSyncing,
+    errorNotice: notice,
+    setErrorNotice: setNotice,
+    flashCode,
+    setFlashCode,
+    flashEnglish,
+    setFlashEnglish,
+    copiedPane,
+    handleCodeChange,
+    handleLanguageChange: setLanguageOverride,
+    handleExplain,
+    handleSync,
+    handleCopy,
+  } = useTranslationWorkbench({
+    initialCode: PRESETS[0].code,
+    initialEnglish: PRESETS[0].simpleEnglish,
+    accessToken: session?.access_token,
+    isAuthenticated: Boolean(user),
+    onExplainSuccess: () => {
+      if (session?.access_token) {
+        toast.success("Explained and saved to your history!");
+      }
+    },
+    onSyncSuccess: () => {
+      toast.success(session?.access_token ? "Code updated & saved!" : "Code updated!");
+    },
+  });
+
   const activePreset = PRESETS.find((p) => p.id === activePresetId) || PRESETS[0];
-
-  useEffect(() => {
-    if (!flashCode) return;
-    const t = setTimeout(() => setFlashCode(false), 950);
-    return () => clearTimeout(t);
-  }, [flashCode]);
-
-  useEffect(() => {
-    if (!flashEnglish) return;
-    const t = setTimeout(() => setFlashEnglish(false), 950);
-    return () => clearTimeout(t);
-  }, [flashEnglish]);
 
   function handleSelectPreset(preset: PresetItem) {
     setActivePresetId(preset.id);
@@ -212,75 +222,11 @@ export default function HomePage() {
     }
   }
 
-  async function handleExplain() {
-    if (!code.trim()) {
-      setNotice({ message: "Paste some code first so I can explain it.", action: "explain" });
-      return;
-    }
-    setNotice(null);
-    setIsExplaining(true);
-    try {
-      const res = await explainCodeToEnglish({
-        rawCode: code,
-        language: effectiveLanguage,
-        tone,
-        accessToken: session?.access_token,
-      });
-      setEnglish(res.plain_english);
-      setFlashEnglish(true);
-      if (session?.access_token) {
-        toast.success("Explained and saved to your history!");
-      }
-    } catch (err) {
-      setNotice({
-        message: err instanceof Error ? err.message : "Could not explain this code right now.",
-        action: "explain",
-      });
-    } finally {
-      setIsExplaining(false);
-    }
-  }
-
   async function handleUpdateCode(overrideEnglish?: string) {
-    const targetEnglish = typeof overrideEnglish === "string" ? overrideEnglish : english;
-    if (!targetEnglish.trim()) {
-      setNotice({ message: "Write what you want the code to do in plain English first.", action: "sync" });
-      return;
-    }
-    if (typeof overrideEnglish === "string") {
-      setEnglish(overrideEnglish);
-      setFlashEnglish(true);
-    }
-    setNotice(null);
-    setIsSyncing(true);
-    try {
-      const res = await syncEnglishToCode({
-        originalCode: code || "# empty",
-        updatedEnglish: targetEnglish,
-        language: effectiveLanguage,
-        tone,
-        accessToken: session?.access_token,
-      });
-      setCode(res.updated_code);
-      setFlashCode(true);
-      toast.success(
-        session?.access_token ? "Code updated & saved!" : "Code updated!"
-      );
-    } catch (err) {
-      setNotice({
-        message: err instanceof Error ? err.message : "Could not update the code right now.",
-        action: "sync",
-      });
-    } finally {
-      setIsSyncing(false);
-    }
-  }
-
-  async function handleCopy(which: "code" | "english", value: string) {
-    if (!value) return;
-    await navigator.clipboard.writeText(value);
-    setCopiedPane(which);
-    setTimeout(() => setCopiedPane(null), 1600);
+    await handleSync({
+      overrideEnglish,
+      emptyMessage: "Write what you want the code to do in plain English first.",
+    });
   }
 
   return (
@@ -446,7 +392,7 @@ export default function HomePage() {
                 <textarea
                   aria-label="Code editor"
                   value={code}
-                  onChange={(e) => setCode(e.target.value)}
+                  onChange={(e) => handleCodeChange(e.target.value)}
                   onFocus={triggerWarmupIfStale}
                   onKeyDown={(e) => {
                     if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {

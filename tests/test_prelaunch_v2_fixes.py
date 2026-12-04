@@ -483,3 +483,11 @@ def test_recovered_explanation_skips_redis_cache(client):
     assert "_recovered" not in body
     assert "Defines add." in body["plain_english"]
     put_mock.assert_not_awaited()
+
+
+def test_health_includes_coop_and_hardened_csp(client):
+    res = client.get("/health")
+    assert res.status_code == 200
+    assert res.headers.get("Cross-Origin-Opener-Policy") == "same-origin"
+    csp = res.headers.get("Content-Security-Policy", "")
+    assert "object-src 'none'" in csp
