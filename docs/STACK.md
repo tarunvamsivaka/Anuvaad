@@ -55,9 +55,10 @@
 ## Infrastructure & Hosting ($0.00/Month Zero-Budget)
 | Service | Provider | Tier / Configuration |
 | :--- | :--- | :--- |
-| **FastAPI Backend** | Render | Web Service (FastAPI ASGI) |
-| **Celery Worker** | Render | Background Worker Service (`anuvaad-celery-worker`) |
-| **Next.js Frontend** | Vercel | Edge Network & Serverless Hosting |
+| **FastAPI Backend** | Render | Web Service (FastAPI ASGI, hardened CSP/COOP, `v2.2` cache) |
+| **Keep-Warm Ping** | cron-job.org | 10-minute scheduled GET to `/health/live` |
+| **Weekly DB Backup** | GitHub Actions | Weekly `pg_dump` via `.github/workflows/db-backup.yml` (30-day artifact retention) |
+| **Next.js Frontend** | Vercel | Edge Network & Serverless Hosting (`useTranslationWorkbench`, `/explain/[lang]` SSG, hardened CSP/COOP) |
 | **PostgreSQL Database** | Supabase | Free Tier (500MB DB, pgvector, SSL enabled) |
 | **Distributed Cache** | Upstash Redis | Free Serverless Tier (10,000 req/day) |
 | **AI Gateway Primary** | Groq Cloud | Free Tier (`openai/gpt-oss-20b` fast path / `openai/gpt-oss-120b`) |

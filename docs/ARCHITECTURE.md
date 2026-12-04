@@ -37,10 +37,10 @@ graph TD
 - **Dependents:** `app/services/ai/completion.py`, `app/services/verification/equivalence_harness.py`, `app/services/sandbox/self_healing_agent.py`.
 
 ### 3. 4-Provider AI Gateway Failover Chain
-- **Purpose:** Routes completion requests sequentially across free-tier inference providers with zero data retention headers.
+- **Purpose:** Routes completion requests sequentially across free-tier inference providers with zero data retention headers, automatic failover on `finish_reason="length"` or malformed JSON, and heavy-code (`>90` lines or `>3500` chars) routing to Google Gemini first.
 - **Location:** `app/services/ai/completion.py`, `app/services/ai/clients.py`.
-- **Dependencies:** `openai` SDK (compatible clients for Groq, NVIDIA NIM, OpenRouter), Google GenAI SDK (`gemini-3.5-flash-lite`).
-- **Dependents:** All translation and modernization routers.
+- **Dependencies:** `openai` SDK (compatible clients for Groq, NVIDIA NIM, OpenRouter), Google GenAI SDK (`gemini-3.5-flash-lite`), `v2.2` Redis cache key with truncated-JSON salvage.
+- **Dependents:** All translation routers.
 
 ### 4. Zero Code Retention (ZDR) & Privacy Engine
 - **Purpose:** Ensures ephemeral memory execution, prevents disk caching, generates HMAC-SHA256 receipts, and manages envelope-encrypted history for opted-in users.
@@ -49,7 +49,7 @@ graph TD
 - **Dependents:** `app/routers/translate.py`, `app/routers/privacy.py`.
 
 ### 5. Frontend Web Application
-- **Purpose:** Calm 3-page editorial V2 web app (`/` Home playground, `/dashboard/translate` Studio, `/dashboard/history` Saved Explanations) with interactive two-way Code ↔ Plain English translation and shareable links.
+- **Purpose:** Calm 3-page editorial V2 web app (`/` Home playground, `/dashboard/translate` Studio, `/dashboard/history` Saved Explanations) plus programmatic `/explain/[lang]` SEO pages, powered by the shared `useTranslationWorkbench` hook and hardened CSP/COOP headers.
 - **Location:** `frontend/src/`.
 - **Dependencies:** Next.js 16, React 19, Tailwind CSS v4, native `<textarea>` editors, Lucide icons, Sonner toasts, and Supabase Auth.
 - **Dependents:** End users across mobile, tablet, and desktop browsers.
@@ -69,8 +69,9 @@ graph TD
 | **Google Gemini API** | AI Inference API | Fallback #1 reasoning (`gemini-3.5-flash-lite`) | API Key (`GEMINI_API_KEY`) |
 | **NVIDIA NIM** | AI Inference API | Fallback #2 inference (`nvidia/nemotron-3.5-lightning-30b-a3b`) | Bearer Token (`NVIDIA_API_KEY`) |
 | **OpenRouter** | AI Inference API | Fallback #3 free tier (`openrouter/free` with `X-Data-Collection: "deny"`) | Bearer Token (`OPENROUTER_API_KEY`) |
-| **Supabase PostgreSQL** | Relational Database | Relational models, user accounts, privacy settings | SSL connection URI (`DATABASE_URL`) |
-| **Upstash Redis** | Cache & Rate Limiting | Distributed token bucket quota tracking (optional) | Redis TLS URI (`REDIS_URL`) |
+| **Supabase PostgreSQL** | Relational Database | Relational models, user accounts, privacy settings, weekly `pg_dump` backups | SSL connection URI (`DATABASE_URL`) |
+| **Upstash Redis** | Cache & Rate Limiting | Distributed token bucket quota tracking & `v2.2` cache (optional) | Redis TLS URI (`REDIS_URL`) |
+| **cron-job.org** | Keep-Warm Scheduler | 10-minute ping to `/health/live` to keep Render responsive | Public HTTP GET |
 
 ## Conventions
 - **Naming:** Snake_case for Python modules/functions, camelCase/PascalCase for TypeScript.

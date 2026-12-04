@@ -5,8 +5,8 @@
 
 ## Before release
 
-1. Review the code diff, dependency lockfiles, security findings, and current [launch strategy](LAUNCH_STRATEGY.md). Do not enable GitHub writes, SSO, or checkout while their feature gates remain closed.
-2. Apply the reviewed Alembic head (currently `019_daily_usage_counters`); it includes `017_privacy_history` and seeds today's daily usage where opted-in translation history is available. Redis counters still live from the prior release are adopted on each user's first use. Then migrate legacy translation history before representing historical records as encrypted at rest. Set `HISTORY_ENCRYPTION_KEYS`, run `python scripts/backfill_encrypted_history.py --dry-run`, then run the same command without `--dry-run` in bounded batches. Record only aggregate migrated/skipped counts; never export or log source payloads. Investigate skipped rows before any plaintext-retention cleanup.
+1. Review the code diff, dependency lockfiles, security findings, and current [archived launch strategy](archive/LAUNCH_STRATEGY.md). Do not enable GitHub writes, SSO, or checkout while their feature gates remain closed.
+2. Apply the reviewed Alembic head (currently `021_history_opt_in_default`); it includes `017_privacy_history` and sets `code_history_opt_in` default to `TRUE`. Redis counters still live from the prior release are adopted on each user's first use. Then migrate legacy translation history before representing historical records as encrypted at rest. Set `HISTORY_ENCRYPTION_KEYS`, run `python scripts/backfill_encrypted_history.py --dry-run`, then run the same command without `--dry-run` in bounded batches. Record only aggregate migrated/skipped counts; never export or log source payloads. Investigate skipped rows before any plaintext-retention cleanup.
 3. Run the verification commands in the repository README and the CI workflows. Require backend tests/lint and the PostgreSQL migration job to pass; local frontend success alone is not a release gate.
 4. Review pending Alembic migrations for expand/contract compatibility and downgrade safety. Follow [the database migration policy](DATABASE_MIGRATION_POLICY.md); reconcile the live revision and historical Supabase migration evidence before applying DDL.
 5. Confirm the operator can restore a recent database backup and record the chosen restore point. Never put credentials, SQL dumps, or source code into release logs.
@@ -48,3 +48,34 @@
 ## Accessibility and release QA
 
 Before public release, complete keyboard-only, screen-reader, contrast, narrow mobile viewport, and slow-network checks on supported real browsers/devices. Track failures with reproducible steps and block release on inaccessible primary translation, error recovery, consent, history deletion, or sharing controls. The current automated frontend checks do not replace this manual gate.
+
+## Disaster Recovery & Restore Playbook
+
+### 1. Weekly Supabase Backup Setup (One-Time)
+Automated weekly backups run via `.github/workflows/db-backup.yml` (Sundays at `04:00 UTC` + manual `workflow_dispatch`) and retain encrypted-at-rest GitHub Actions artifacts for 30 days.
+1. In Supabase Dashboard → **Project Settings → Database**, copy the **Direct Connection** URI (`postgresql://postgres:...@db.<ref>.supabase.co:5432/postgres`).
+2. Add it in **GitHub Repository Settings → Secrets and variables → Actions → `SUPABASE_BACKUP_DB_URL`**.
+3. Trigger **Weekly Supabase Backup** once via `workflow_dispatch` to verify the `.dump.gz` artifact is created cleanly.
+
+### 2. Restoring a Weekly Supabase Backup
+1. Download the desired `anuvaad-supabase-backup-<timestamp>.dump.gz` artifact from the GitHub Actions run.
+2. Decompress and restore into the target PostgreSQL database:
+
+   ```bash
+   gunzip -c anuvaad-supabase-backup-<timestamp>.dump.gz > restore.dump
+   pg_restore --clean --if-exists --no-owner --no-privileges -d "$TARGET_DATABASE_URL" restore.dump
+   rm -f restore.dump
+   ```
+
+3. Verify `alembic_version` matches the expected head (`021_history_opt_in_default`) via `psql "$TARGET_DATABASE_URL" -c "SELECT version_num FROM alembic_version;"`.
+
+### 3. Rolling Back a Render or Vercel Deploy
+- **Render:** Open Render Dashboard → `anuvaad-fb93` → **Events / Deploys** → select the last known-good commit and click **Rollback to this deploy**.
+- **Vercel:** Open Vercel Dashboard → **Deployments** → select the prior production deployment and click **Promote to Production**.
+
+### 4. Post-Recovery Health & Keep-Warm Verification
+1. Confirm backend readiness returns `200 OK`:
+   `curl -i https://anuvaad-fb93.onrender.com/health/ready` (`"database_connected": true`, `"redis_connected": true`).
+2. Confirm frontend returns `200 OK`:
+   `curl -I https://getanuvaad.vercel.app/`
+3. Verify the 10-minute `cron-job.org` keep-warm job targeting `https://anuvaad-fb93.onrender.com/health/live` is enabled and returning `200`.
