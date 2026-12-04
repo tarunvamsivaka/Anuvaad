@@ -52,11 +52,6 @@ COPY --from=frontend-builder /frontend/public ./frontend/public
 COPY --from=frontend-builder /frontend/.next/standalone ./frontend/
 COPY --from=frontend-builder /frontend/.next/static ./frontend/.next/static
 
-# Copy static files (served by Nginx or FastAPI)
-COPY robots.txt .
-COPY privacy.html .
-COPY terms.html .
-
 # Expose ports: 8000 (API), 3000 (frontend)
 EXPOSE 8000 3000
 
