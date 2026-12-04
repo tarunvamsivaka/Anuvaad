@@ -53,7 +53,7 @@ Before public release, complete keyboard-only, screen-reader, contrast, narrow m
 
 ### 1. Weekly Supabase Backup Setup (One-Time)
 Automated weekly backups run via `.github/workflows/db-backup.yml` (Sundays at `04:00 UTC` + manual `workflow_dispatch`) and retain encrypted-at-rest GitHub Actions artifacts for 30 days.
-1. In Supabase Dashboard → **Project Settings → Database**, copy the **Direct Connection** URI (`postgresql://postgres:...@db.<ref>.supabase.co:5432/postgres`).
+1. In Supabase Dashboard → **Connect → Session Pooler**, copy the **Session Pooler** URI (`postgresql://postgres.<ref>:<password>@aws-1-ap-south-1.pooler.supabase.com:5432/postgres` — IPv4-compatible for GitHub Actions runners, unlike the IPv6-only Direct Connection URI).
 2. Add it in **GitHub Repository Settings → Secrets and variables → Actions → `SUPABASE_BACKUP_DB_URL`**.
 3. Trigger **Weekly Supabase Backup** once via `workflow_dispatch` to verify the `.dump.gz` artifact is created cleanly.
 
