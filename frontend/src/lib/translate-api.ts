@@ -16,6 +16,7 @@ export function detectCodeLanguage(code: string): string {
   if (/#include\s*<(stdio|stdlib|string|math|ctype)\.h>|\bprintf\s*\(|\bscanf\s*\(|\bint\s+main\s*\(/.test(sample)) {
     return "c";
   }
+  if (/\b(import\s+java\.|public\s+class|class\s+\w+\s*\{|System\.out\.println|static\s+void\s+main)\b/.test(sample)) return "java";
   if (/\b(def |import |elif |lambda |None\b|True\b|False\b)/.test(sample)) {
     if (/\bimport\s+(Foundation|SwiftUI|UIKit)\b/.test(sample)) return "swift";
     if (/\bdef\s+\w+[\s\S]*\bend\b/.test(sample)) return "ruby";
@@ -28,7 +29,6 @@ export function detectCodeLanguage(code: string): string {
     if (/:\s*(string|number|boolean|Record<|interface\s+|type\s+)/.test(sample)) return "typescript";
     return "javascript";
   }
-  if (/\b(public\s+class|System\.out\.println|static\s+void\s+main)\b/.test(sample)) return "java";
   if (/\b(fn\s+main|let\s+mut|println!\()\b/.test(sample)) return "rust";
   if (/\b(package\s+main|func\s+main|fmt\.Println)\b/.test(sample)) return "go";
   if (/^\s*(SELECT|INSERT|UPDATE|DELETE|CREATE\s+TABLE)\b/im.test(sample)) return "sql";

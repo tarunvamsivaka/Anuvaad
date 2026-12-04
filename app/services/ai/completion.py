@@ -107,6 +107,7 @@ async def get_completion(
     user_llm_key: str | None = None,
     fast_path: bool = False,
     temperature: float | None = None,
+    prefer_long_context: bool = False,
 ) -> tuple[str, str]:
     """Router for multi-tier LLM models.
 
@@ -162,6 +163,7 @@ async def get_completion(
             )
 
     # 2. Groq Primary & Fallback (Standard Free Tier)
+    groq_candidates: list[dict] = []
     groq_api_key = os.getenv("GROQ_API_KEY")
     if groq_api_key or not candidates:
         try:
@@ -184,23 +186,30 @@ async def get_completion(
                 "extra_kwargs": {"reasoning_effort": "low"},
             }
             if fast_path:
-                candidates.extend([groq_20b, groq_120b])
+                groq_candidates.extend([groq_20b, groq_120b])
             else:
-                candidates.extend([groq_120b, groq_20b])
+                groq_candidates.extend([groq_120b, groq_20b])
         except Exception as groq_limit_err:
             logger.warning("Groq skipped (%s); falling through to next provider", type(groq_limit_err).__name__)
 
-    # 3. Gemini Fallback
+    # 3. Gemini Candidate
+    gemini_candidate: dict | None = None
     gemini_client = _gw("_get_gemini_client", _get_gemini_client)()
     if gemini_client:
-        candidates.append(
-            {
-                "client": gemini_client,
-                "model": "gemini-3.5-flash-lite",
-                "name": "Google Gemini 3.5 Flash-Lite",
-                "json_mode": True,
-            }
-        )
+        gemini_candidate = {
+            "client": gemini_client,
+            "model": "gemini-3.5-flash-lite",
+            "name": "Google Gemini 3.5 Flash-Lite",
+            "json_mode": True,
+        }
+
+    if prefer_long_context and gemini_candidate is not None:
+        candidates.append(gemini_candidate)
+        candidates.extend(groq_candidates)
+    else:
+        candidates.extend(groq_candidates)
+        if gemini_candidate is not None:
+            candidates.append(gemini_candidate)
 
     # 4. NVIDIA NIM Fallback
     nvidia_client = _gw("_get_nvidia_client", _get_nvidia_client)()
@@ -261,7 +270,7 @@ async def get_completion(
         {"role": "user", "content": prompt},
     ]
 
-    effective_max_tokens = min(max_tokens, 1200) if mode == "explanation" else min(max_tokens, 1500)
+    effective_max_tokens = min(max_tokens, 4000) if mode == "explanation" else min(max_tokens, 2000)
     kwargs: dict[str, Any] = {"max_tokens": effective_max_tokens}
     if temperature is not None and not use_r1:
         kwargs["temperature"] = temperature
@@ -270,7 +279,18 @@ async def get_completion(
 
     metrics_obj = _gw("metrics", metrics)
 
-    async def _invoke_candidate(cand: dict, call_kwargs: dict, candidate_timeout: float) -> str:
+    def _is_truncated_or_invalid_json(content: str, finish_reason: Any) -> bool:
+        if finish_reason == "length":
+            return True
+        stripped = (content or "").strip()
+        if stripped.startswith(("{", "[")):
+            try:
+                json.loads(stripped)
+            except (json.JSONDecodeError, TypeError, ValueError):
+                return True
+        return False
+
+    async def _invoke_candidate(cand: dict, call_kwargs: dict, candidate_timeout: float) -> tuple[str, Any]:
         with (
             sentry_sdk.start_span(
                 op="llm.completion",
@@ -287,11 +307,14 @@ async def get_completion(
                 cand["client"].chat.completions.create(model=cand["model"], messages=messages, **call_kwargs),
                 timeout=candidate_timeout,
             )
-        return _clean_json_response(response.choices[0].message.content)
+        choice = response.choices[0]
+        finish_reason = getattr(choice, "finish_reason", None)
+        return _clean_json_response(choice.message.content), finish_reason
 
     overall_deadline = time.monotonic() + 90.0
 
-    for cand in candidates:
+    for idx, cand in enumerate(candidates):
+        has_more_candidates = idx < len(candidates) - 1
         remaining = overall_deadline - time.monotonic()
         if remaining <= 1.0:
             logger.warning("AI failover overall deadline reached; aborting remaining providers")
@@ -304,7 +327,20 @@ async def get_completion(
         if not cand.get("json_mode", True):
             cand_kwargs.pop("response_format", None)
         try:
-            content = await _invoke_candidate(cand, cand_kwargs, candidate_timeout)
+            content, finish_reason = await _invoke_candidate(cand, cand_kwargs, candidate_timeout)
+            if (
+                response_format == "json_object"
+                and not use_r1
+                and _is_truncated_or_invalid_json(content, finish_reason)
+            ):
+                if has_more_candidates:
+                    logger.warning(
+                        "Provider %s returned truncated/invalid JSON (finish_reason=%s); failing over",
+                        cand["name"],
+                        finish_reason,
+                    )
+                    await metrics_obj.record_model_call(cand["model"], is_error=True)
+                    continue
             await metrics_obj.record_model_call(cand["model"])
             return content, cand["name"]
         except TimeoutError:
@@ -334,7 +370,20 @@ async def get_completion(
                     status_code or type(cand_e).__name__,
                 )
                 try:
-                    content = await _invoke_candidate(cand, retry_kwargs, retry_timeout)
+                    content, finish_reason = await _invoke_candidate(cand, retry_kwargs, retry_timeout)
+                    if (
+                        response_format == "json_object"
+                        and not use_r1
+                        and _is_truncated_or_invalid_json(content, finish_reason)
+                    ):
+                        if has_more_candidates:
+                            logger.warning(
+                                "Provider %s retry returned truncated/invalid JSON (finish_reason=%s); failing over",
+                                cand["name"],
+                                finish_reason,
+                            )
+                            await metrics_obj.record_model_call(cand["model"], is_error=True)
+                            continue
                     await metrics_obj.record_model_call(cand["model"])
                     return content, cand["name"]
                 except Exception as retry_err:

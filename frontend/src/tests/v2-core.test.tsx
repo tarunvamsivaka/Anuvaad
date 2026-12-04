@@ -55,6 +55,10 @@ int main() {
     expect(detectCodeLanguage("fun main() {\n  val x = 1\n  println(x)\n}")).toBe("kotlin");
     expect(detectCodeLanguage(".card {\n  color: #18181B;\n}")).toBe("css");
   });
+
+  it("detects Java with import java.* without misclassifying as Python", () => {
+    expect(detectCodeLanguage("import java.util.*;\nclass Cashier { int n; }")).toBe("java");
+  });
 });
 
 describe("NoticeCard (Anuvaad V2)", () => {

@@ -66,6 +66,41 @@ def _parse_explanation_response(response_text: str, raw_code: str) -> dict:
         except (json.JSONDecodeError, TypeError, ValueError):
             continue
 
+    looks_like_json = cleaned.startswith(("{", "[")) or '"blocks"' in cleaned or '"english_translation"' in cleaned
+    if looks_like_json:
+        decoder = json.JSONDecoder()
+        recovered_summary = ""
+        summary_match = re.search(r'"summary"\s*:\s*', cleaned)
+        if summary_match:
+            try:
+                val, _ = decoder.raw_decode(cleaned, summary_match.end())
+                if isinstance(val, str):
+                    recovered_summary = val
+            except (json.JSONDecodeError, TypeError, ValueError):
+                pass
+
+        recovered_blocks: list[dict] = []
+        blocks_match = re.search(r'"blocks"\s*:\s*\[', cleaned)
+        if blocks_match:
+            pos = blocks_match.end()
+            length = len(cleaned)
+            while pos < length:
+                while pos < length and cleaned[pos] in " \t\r\n,":
+                    pos += 1
+                if pos >= length or cleaned[pos] == "]":
+                    break
+                try:
+                    item, next_pos = decoder.raw_decode(cleaned, pos)
+                except (json.JSONDecodeError, TypeError, ValueError):
+                    break
+                if isinstance(item, dict) and str(item.get("english_translation", "")).strip():
+                    recovered_blocks.append(item)
+                pos = next_pos
+
+        if recovered_blocks:
+            return {"summary": recovered_summary, "blocks": recovered_blocks, "_recovered": True}
+        raise ValueError("Malformed JSON explanation from LLM")
+
     return {
         "summary": "",
         "blocks": [
@@ -142,7 +177,7 @@ async def translate_code_to_english_v2(
     can_store_history = bool(email) and not is_ephemeral
 
     model_name = "standard"
-    key = cache_key(payload.raw_code, payload.language, "code-to-english", f"{model_name}:{tone}")
+    key = cache_key(payload.raw_code, payload.language, "code-to-english", f"{model_name}:{tone}:v2.2")
 
     audit_receipt = generate_audit_receipt(email or "anonymous", payload.raw_code)
     response_headers = {
@@ -186,13 +221,16 @@ async def translate_code_to_english_v2(
 
     line_count = payload.raw_code.count("\n") + 1
     char_count = len(payload.raw_code)
+    is_heavy_code = line_count > 90 or char_count > 3500
     use_fast_path = tone in ("simple", "example") and line_count <= 35 and char_count <= 1500
     if tone == "example":
-        dynamic_max_tokens = 400
+        dynamic_max_tokens = 700
     elif line_count <= 25 and char_count <= 1200:
-        dynamic_max_tokens = 650
+        dynamic_max_tokens = 1500
+    elif not is_heavy_code:
+        dynamic_max_tokens = 2800
     else:
-        dynamic_max_tokens = 1200
+        dynamic_max_tokens = 4000
 
     user_llm_key = request.headers.get("X-User-LLM-Key")
     try:
@@ -208,6 +246,7 @@ async def translate_code_to_english_v2(
             user_llm_key=user_llm_key,
             fast_path=use_fast_path,
             temperature=0.2,
+            prefer_long_context=is_heavy_code,
         )
         raw = _parse_explanation_response(response_text, payload.raw_code)
         summary = raw.get("summary") if isinstance(raw, dict) else None
@@ -221,7 +260,7 @@ async def translate_code_to_english_v2(
             "tone": tone,
         }
 
-        if not is_ephemeral:
+        if not is_ephemeral and not raw.get("_recovered"):
             await cache.put(key, response_body, 86400 * 7 if email else 1800)
 
         if email:
