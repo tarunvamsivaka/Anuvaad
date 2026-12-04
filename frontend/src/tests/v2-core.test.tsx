@@ -287,3 +287,50 @@ describe("SharedTranslationClient (/share/[id])", () => {
     expect(screen.queryByText(/ZDR-PROTECTED/)).not.toBeInTheDocument();
   });
 });
+
+describe("SEO & Growth (robots, sitemap, explain pages, study notes)", () => {
+  it("robots() returns clean V2 rules without deleted V1 paths", async () => {
+    const { default: robots } = await import("@/app/robots");
+    const result = robots();
+    const rule = Array.isArray(result.rules) ? result.rules[0] : result.rules;
+    const disallow = Array.isArray(rule.disallow) ? rule.disallow : [rule.disallow];
+    expect(rule.allow).toBe("/");
+    expect(disallow).toEqual(["/api/", "/dashboard/saved"]);
+    expect(disallow.join(",")).not.toMatch(/settings|billing|team|workspace/);
+  });
+
+  it("sitemap() includes / and all 6 /explain/* URLs and excludes /signin", async () => {
+    const { default: sitemap } = await import("@/app/sitemap");
+    const entries = sitemap();
+    const urls = entries.map((e) => e.url);
+    expect(urls.some((u) => u.endsWith("/"))).toBe(true);
+    for (const slug of ["python", "java", "c", "cpp", "javascript", "sql"]) {
+      expect(urls.some((u) => u.endsWith(`/explain/${slug}`))).toBe(true);
+    }
+    expect(urls.some((u) => u.includes("/signin"))).toBe(false);
+  });
+
+  it("generateStaticParams() returns all 6 language slugs with valid examples and FAQs", async () => {
+    const { generateStaticParams } = await import("@/app/explain/[lang]/page");
+    const { getExplainLanguage } = await import("@/lib/explain-languages");
+    const params = generateStaticParams();
+    expect(params.map((p) => p.lang).sort()).toEqual(["c", "cpp", "java", "javascript", "python", "sql"]);
+    for (const { lang } of params) {
+      const cfg = getExplainLanguage(lang);
+      expect(cfg).toBeDefined();
+      expect(cfg!.examples.length).toBeGreaterThanOrEqual(2);
+      expect(cfg!.faqs.length).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("formatStudyNotesMarkdown() produces fenced code and plain English explanation", async () => {
+    const { formatStudyNotesMarkdown } = await import("@/lib/explain-languages");
+    const md = formatStudyNotesMarkdown({
+      language: "java",
+      code: "int x = 1;",
+      plainEnglish: "Sets x to 1.",
+    });
+    expect(md).toContain("```java\nint x = 1;\n```");
+    expect(md).toContain("Sets x to 1.");
+  });
+});

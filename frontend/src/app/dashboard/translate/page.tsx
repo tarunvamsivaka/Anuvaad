@@ -21,6 +21,7 @@ import { LanguageSelectPill } from "@/components/LanguageSelectPill";
 import { StagedProgressBanner } from "@/components/StagedProgressBanner";
 import { triggerWarmupIfStale } from "@/components/EdgeWarmup";
 import { explainCodeToEnglish } from "@/lib/translate-api";
+import { findExplainPreset, formatStudyNotesMarkdown } from "@/lib/explain-languages";
 import { useTranslationWorkbench } from "@/hooks/useTranslationWorkbench";
 
 export default function StudioPage() {
@@ -100,6 +101,20 @@ export default function StudioPage() {
     }
 
     const params = new URLSearchParams(window.location.search);
+    const qPreset = params.get("preset");
+    const qLang = params.get("lang");
+    if (qPreset) {
+      const matched = findExplainPreset(qPreset, qLang);
+      if (matched) {
+        setCode(matched.example.code);
+        setEnglish(matched.example.plainEnglish);
+        setLanguageOverride(matched.language);
+        return;
+      }
+    }
+    if (qLang) {
+      setLanguageOverride(qLang);
+    }
     const qCode = params.get("code");
     if (qCode) setCode(qCode);
   }, [setCode, setEnglish, setLanguageOverride]);
@@ -285,24 +300,27 @@ export default function StudioPage() {
             />
 
             <div className="mt-4 flex flex-col items-end gap-1.5">
-              <button
-                type="button"
-                onClick={handleExplain}
-                disabled={isExplaining}
-                className="inline-flex items-center gap-2 rounded-full bg-[#B44B27] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#9A3D1E] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B44B27]"
-              >
-                {isExplaining ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    Explaining...
-                  </>
-                ) : (
-                  <>
-                    Explain in English
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </>
-                )}
-              </button>
+              <div className="flex items-center gap-3">
+                <span className="hidden sm:inline text-xs text-[#6B7280]">Ctrl+↵</span>
+                <button
+                  type="button"
+                  onClick={handleExplain}
+                  disabled={isExplaining}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#B44B27] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#9A3D1E] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B44B27]"
+                >
+                  {isExplaining ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      Explaining...
+                    </>
+                  ) : (
+                    <>
+                      Explain in English
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </>
+                  )}
+                </button>
+              </div>
               <p className="text-right text-[11px] text-[#52525B]">
                 {user
                   ? "By clicking Explain, your code is processed via cloud AI (never used for training) and encrypted in your Saved history · "
@@ -354,23 +372,42 @@ export default function StudioPage() {
                   </button>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => handleCopy("english", english)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6E1D8] bg-white px-2.5 py-1 text-xs font-medium text-[#4B5563] hover:text-[#18181B]"
-              >
-                {copiedPane === "english" ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-[#2E6F5E]" aria-hidden="true" />
-                    Copied
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    Copy
-                  </>
-                )}
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!english) return;
+                    const md = formatStudyNotesMarkdown({
+                      language: effectiveLanguage,
+                      code,
+                      plainEnglish: english,
+                    });
+                    await navigator.clipboard.writeText(md);
+                    toast.success("Study notes copied as Markdown!");
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6E1D8] bg-white px-2.5 py-1 text-xs font-medium text-[#4B5563] hover:text-[#18181B]"
+                >
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  Copy Markdown
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleCopy("english", english)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6E1D8] bg-white px-2.5 py-1 text-xs font-medium text-[#4B5563] hover:text-[#18181B]"
+                >
+                  {copiedPane === "english" ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-[#2E6F5E]" aria-hidden="true" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      Copy
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             <StagedProgressBanner mode="explain" active={isExplaining} />
