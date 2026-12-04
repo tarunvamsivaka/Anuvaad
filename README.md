@@ -20,21 +20,23 @@ Anuvaad is a simple, free web app built for **curious kids (8–15), students, a
 ## 3-Page Architecture
 
 - **`/` (Home):** Editorial landing page with a live interactive two-way playground, kid-friendly presets (*Game Score*, *Birthday Days*, *Password Check*), and 1-click magic edits.
-- **`/dashboard/translate` (Studio):** Distraction-free two-pane workspace (`Your Code` ↔ `Plain English`) with auto language detection and automatic history saving.
+- **`/dashboard/translate` (Studio):** Distraction-free two-pane workspace (`Your Code` ↔ `Plain English`) powered by the shared `useTranslationWorkbench` hook, with auto language detection and automatic history saving.
 - **`/dashboard/history` (Saved):** Searchable list of saved explanations with **Open in Studio** and **Delete**.
 
 ---
 
-## 4-Provider Free-Tier AI Failover
+## 4-Provider Free-Tier AI Failover & V2.1.1 Architecture
 
-Anuvaad routes requests across four free-tier OpenAI-compatible providers in sequence, automatically falling through on any rate limit or provider error:
+Anuvaad routes requests across four free-tier OpenAI-compatible providers in sequence, automatically falling through on any rate limit, provider error, or truncated JSON response:
 
 1. **Groq** (`openai/gpt-oss-20b` fast path / `openai/gpt-oss-120b`)
-2. **Google Gemini** (`gemini-3.5-flash-lite`)
+2. **Google Gemini** (`gemini-3.5-flash-lite`) — **automatically prioritized first for heavy code** (`>90` lines or `>3500` chars)
 3. **NVIDIA NIM** (`nvidia/nemotron-3.5-lightning-30b-a3b`)
 4. **OpenRouter** (`openrouter/free`)
 
-Generated code is validated with **Tree-sitter** (`app/services/ast_parser.py`) before being returned, and source inputs stream through volatile RAM buffers without being logged to disk.
+- **Truncated-JSON Salvage & `v2.2` Cache Hygiene:** Incomplete JSON responses automatically fail over to the next provider, with `json.JSONDecoder().raw_decode()` salvaging completed blocks as a last resort without polluting the `v2.2` Redis cache.
+- **Hardened Security Headers & ZDR:** Strict CSP/COOP headers (`frontend/next.config.ts` and `app/api/middleware/security_headers.py`), Tree-sitter AST validation (`app/services/ast_parser.py`), and volatile RAM streaming without raw-code disk logging.
+- **Keep-Warm:** `cron-job.org` 10-minute keep-warm ping against `/health/live` keeps the Render free-tier instance responsive.
 
 ---
 
