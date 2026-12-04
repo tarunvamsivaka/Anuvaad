@@ -23,7 +23,7 @@ class TestPrivacyDefaults:
         with patch("app.repositories.privacy.AsyncSessionLocal", return_value=mock_session):
             prefs = await privacy.get_preferences("newuser@example.com")
 
-        assert prefs == {"cloud_processing": True, "code_history": True}
+        assert prefs == {"cloud_processing": False, "code_history": True}
 
     @pytest.mark.asyncio
     async def test_may_store_code_history_defaults_true_for_authenticated_user(self, monkeypatch):

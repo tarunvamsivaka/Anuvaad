@@ -480,7 +480,9 @@ export default function HomePage() {
                     )}
                   </button>
                   <p className="text-right text-[11px] text-[#52525B]">
-                    By clicking Explain, your code is processed ephemerally via cloud AI and never used for training ·{" "}
+                    {user
+                      ? "By clicking Explain, your code is processed via cloud AI (never used for training) and encrypted in your Saved history · "
+                      : "By clicking Explain, your code is processed via cloud AI without training or account storage · "}
                     <Link href="/privacy" className="underline hover:text-[#18181B]">
                       Privacy Policy
                     </Link>

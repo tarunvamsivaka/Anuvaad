@@ -297,3 +297,31 @@ def test_v2_zero_billing_routes_not_mounted(monkeypatch):
     paths = [getattr(route, "path", "") for route in app.routes]
     forbidden = [p for p in paths if any(tok in p.lower() for tok in ("/billing", "/stripe", "/razorpay"))]
     assert forbidden == []
+
+
+def test_get_preferences_fails_closed_on_db_error_and_quota_blocks_without_consent(monkeypatch):
+    from fastapi import HTTPException
+    from starlette.requests import Request
+
+    from app.core.quota import enforce_quotas_and_protection
+    from app.repositories import privacy
+
+    class BrokenSessionCtx:
+        async def __aenter__(self):
+            raise RuntimeError("db unavailable")
+
+        async def __aexit__(self, *args):
+            return False
+
+    monkeypatch.setattr(privacy, "AsyncSessionLocal", lambda: BrokenSessionCtx())
+    prefs = asyncio.run(privacy.get_preferences("student@example.com"))
+    assert prefs == {"cloud_processing": False, "code_history": False}
+
+    monkeypatch.setenv("TESTING", "false")
+    monkeypatch.setattr(
+        privacy, "get_preferences", AsyncMock(return_value={"cloud_processing": False, "code_history": True})
+    )
+    req = Request({"type": "http", "headers": []})
+    with pytest.raises(HTTPException) as exc_info:
+        asyncio.run(enforce_quotas_and_protection(req, "student@example.com", 20))
+    assert exc_info.value.status_code == 403

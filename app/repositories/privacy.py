@@ -21,26 +21,26 @@ def _redact_email(email: str | None) -> str:
 
 async def get_preferences(email: str) -> dict[str, bool]:
     """Retrieve privacy preferences for a given user email."""
-    async with AsyncSessionLocal() as session:
-        try:
+    try:
+        async with AsyncSessionLocal() as session:
             row = (
                 (await session.execute(select(UserSubscription).where(UserSubscription.user_email == email)))
                 .scalars()
                 .first()
             )
             if row is None:
-                return {"cloud_processing": True, "code_history": True}
+                return {"cloud_processing": False, "code_history": True}
             return {
                 "cloud_processing": bool(getattr(row, "cloud_processing_consent_at", None)),
                 "code_history": bool(getattr(row, "code_history_opt_in", True)),
             }
-        except Exception as exc:
-            logger.warning(
-                "Failed to fetch privacy preferences for user=%s (%s)",
-                _redact_email(email),
-                type(exc).__name__,
-            )
-            return {"cloud_processing": True, "code_history": False}
+    except Exception as exc:
+        logger.warning(
+            "Failed to fetch privacy preferences for user=%s (%s)",
+            _redact_email(email),
+            type(exc).__name__,
+        )
+        return {"cloud_processing": False, "code_history": False}
 
 
 async def set_preferences(email: str, *, cloud_processing: bool, code_history: bool) -> dict[str, bool]:

@@ -22,6 +22,7 @@ from fastapi import HTTPException
 
 from app.core.config import logger
 from app.core.constants import MIN_PRINTABLE_CHAR_RATIO
+from app.repositories.privacy import _redact_email
 
 # ---------------------------------------------------------------------------
 # Prompt injection patterns
@@ -106,7 +107,7 @@ def sanitise_input(raw_code: str, mode: str, email: str | None = None) -> str:
     raw_code = unicodedata.normalize("NFKC", raw_code)
 
     def replacer(match):
-        user = email or "anonymous"
+        user = _redact_email(email)
         logger.warning(
             "Prompt injection detected",
             user=user,

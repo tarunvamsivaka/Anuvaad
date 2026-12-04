@@ -8,6 +8,7 @@ import asyncio
 import json
 import os
 import sys
+import time
 from contextlib import contextmanager
 from typing import Any
 
@@ -269,7 +270,7 @@ async def get_completion(
 
     metrics_obj = _gw("metrics", metrics)
 
-    async def _invoke_candidate(cand: dict, call_kwargs: dict) -> str:
+    async def _invoke_candidate(cand: dict, call_kwargs: dict, candidate_timeout: float) -> str:
         with (
             sentry_sdk.start_span(
                 op="llm.completion",
@@ -284,23 +285,31 @@ async def get_completion(
                 span.set_tag("llm.mode", mode)
             response = await asyncio.wait_for(
                 cand["client"].chat.completions.create(model=cand["model"], messages=messages, **call_kwargs),
-                timeout=LLM_TIMEOUT,
+                timeout=candidate_timeout,
             )
         return _clean_json_response(response.choices[0].message.content)
 
+    overall_deadline = time.monotonic() + 90.0
+
     for cand in candidates:
+        remaining = overall_deadline - time.monotonic()
+        if remaining <= 1.0:
+            logger.warning("AI failover overall deadline reached; aborting remaining providers")
+            break
+        candidate_timeout = min(float(LLM_TIMEOUT), 25.0, max(5.0, remaining))
+
         cand_kwargs = dict(kwargs)
         if cand.get("extra_kwargs"):
             cand_kwargs.update(cand["extra_kwargs"])
         if not cand.get("json_mode", True):
             cand_kwargs.pop("response_format", None)
         try:
-            content = await _invoke_candidate(cand, cand_kwargs)
+            content = await _invoke_candidate(cand, cand_kwargs, candidate_timeout)
             await metrics_obj.record_model_call(cand["model"])
             return content, cand["name"]
         except TimeoutError:
             await metrics_obj.record_model_call(cand["model"], is_error=True)
-            logger.warning("LLM API Timeout after %ss on %s; falling through", LLM_TIMEOUT, cand["name"])
+            logger.warning("LLM API Timeout after %.1fs on %s; falling through", candidate_timeout, cand["name"])
         except Exception as cand_e:
             status_code = getattr(cand_e, "status_code", None)
             err_str = str(cand_e).lower()
@@ -309,6 +318,11 @@ async def get_completion(
                 status_code == 400 or "json_validate_failed" in err_str
             )
             if should_retry_reasoning or should_retry_json:
+                remaining_retry = overall_deadline - time.monotonic()
+                if remaining_retry <= 1.0:
+                    logger.warning("AI failover overall deadline reached before retry; aborting remaining providers")
+                    break
+                retry_timeout = min(float(LLM_TIMEOUT), 25.0, max(5.0, remaining_retry))
                 retry_kwargs = dict(cand_kwargs)
                 if should_retry_reasoning:
                     retry_kwargs.pop("reasoning_effort", None)
@@ -320,7 +334,7 @@ async def get_completion(
                     status_code or type(cand_e).__name__,
                 )
                 try:
-                    content = await _invoke_candidate(cand, retry_kwargs)
+                    content = await _invoke_candidate(cand, retry_kwargs, retry_timeout)
                     await metrics_obj.record_model_call(cand["model"])
                     return content, cand["name"]
                 except Exception as retry_err:
