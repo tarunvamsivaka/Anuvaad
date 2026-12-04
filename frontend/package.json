@@ -17,7 +17,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@base-ui/react": "^1.4.1",
+    "@base-ui/react": "^1.9.0",
     "@ducanh2912/next-pwa": "^10.2.9",
     "@next/bundle-analyzer": "^16.2.10",
     "@supabase/ssr": "^0.10.2",
