@@ -263,10 +263,8 @@ def test_render_and_ci_configurations():
     with open(".github/workflows/ci.yml", encoding="utf-8") as f:
         ci_yml = f.read()
 
-    assert "Run VS Code Extension Tests" in ci_yml or "run: npm test" in ci_yml, (
-        "ci.yml vscode-extension job does not run npm test"
-    )
-    print("  [PASS] ci.yml vscode-extension job executes npm test.")
+    assert "npx vitest run" in ci_yml, "ci.yml frontend job does not run vitest"
+    print("  [PASS] ci.yml frontend job executes vitest.")
 
 
 if __name__ == "__main__":
