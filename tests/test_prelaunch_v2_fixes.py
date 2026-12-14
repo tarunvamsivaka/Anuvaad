@@ -491,3 +491,16 @@ def test_health_includes_coop_and_hardened_csp(client):
     assert res.headers.get("Cross-Origin-Opener-Policy") == "same-origin"
     csp = res.headers.get("Content-Security-Policy", "")
     assert "object-src 'none'" in csp
+
+
+def test_root_health_endpoints_never_rate_limited(client, monkeypatch):
+    import app.api.middleware.rate_limit as rl
+
+    monkeypatch.setattr(rl, "RATE_LIMIT_IP_MAX", 2)
+    with patch.object(rl.cache, "incr_rate_limit", new_callable=AsyncMock, return_value=999):
+        for _ in range(5):
+            res = client.get("/health", headers={"X-Forwarded-For": "203.0.113.10"})
+            assert res.status_code == 200
+        for endpoint in ("/health/live", "/health/ready"):
+            res = client.get(endpoint, headers={"X-Forwarded-For": "203.0.113.10"})
+            assert res.status_code != 429
