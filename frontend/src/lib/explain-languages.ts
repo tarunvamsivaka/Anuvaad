@@ -57,9 +57,9 @@ export const EXPLAIN_LANGUAGES: Record<string, ExplainLanguageConfig> = {
           "Yes. Edit any sentence in the Plain English panel and click Update Code to rewrite the Python snippet while preserving its structure.",
       },
       {
-        question: "Is my Python code stored or used for AI training?",
+        question: "Is my Python code stored by Anuvaad?",
         answer:
-          "No. Your code streams through memory without being used for AI training. Guests have zero account storage; signed-in users can view or delete saved items anytime.",
+          "Guests have zero account storage; signed-in users can view or delete saved items anytime. Requests are processed by third-party cloud AI providers under their own terms, so never paste passwords, API keys, or secrets.",
       },
     ],
   },
@@ -264,7 +264,7 @@ export const EXPLAIN_LANGUAGES: Record<string, ExplainLanguageConfig> = {
       {
         question: "Is my database schema safe?",
         answer:
-          "Yes. Queries are processed ephemerally without training, and no database credentials are ever needed.",
+          "Anuvaad does not store guest queries, and no database credentials are ever needed. Because third-party AI providers process requests under their own terms, avoid pasting passwords, API keys, or proprietary secrets.",
       },
     ],
   },

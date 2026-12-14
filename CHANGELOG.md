@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-12-14
+
+### Changed
+- **Accurate Free-Tier AI Privacy Disclosure:** Updated inline disclosures on `/` and `/dashboard/translate`, `/privacy`, and `/explain/[lang]` FAQs to accurately reflect third-party free-tier AI provider terms (Groq, Google Gemini free tier, NVIDIA NIM, OpenRouter) and added an explicit warning not to submit passwords, API keys, proprietary source code, or personal secrets.
+- **Model List Reconciliation:** Removed stale `gemini-2.0-flash` and `gemini-1.5-flash` references from `app/services/ai/completion.py` in favor of the V2.1 `gemini-3.5-flash-lite` source of truth.
+- **Test Suite Hygiene:** Pruned obsolete V1 enterprise and tier-limit skipped tests so `pytest` reflects Anuvaad V2 core paths.
+- **Documentation:** Synchronized `CHANGELOG.md` across `v2.1.0`, `v2.1.1`, and `v2.1.2`.
+
+## [2.1.1] - 2026-12-04
+
+### Added
+- **Programmatic SEO & Student Workbench:** Added 6 statically generated `/explain/[lang]` landing pages (`python`, `java`, `c`, `cpp`, `javascript`, `sql`), structured JSON-LD data, and student workbench shortcuts.
+- **Consolidated Documentation & Backups:** Consolidated V2 documentation under `docs/` with `docs/INDEX.md` and added automated weekly Supabase `pg_dump` backups via GitHub Actions.
+
+### Changed
+- **Security & Architecture:** Hardened CSP/COOP headers and extracted the shared `useTranslationWorkbench` hook across `/` and `/dashboard/translate`.
+
+## [2.1.0] - 2026-12-04
+
+### Changed
+- **Upgraded 4-Provider Model Chain:** Updated `app/services/ai/completion.py` to `openai/gpt-oss-120b` / `openai/gpt-oss-20b`, `gemini-3.5-flash-lite`, `nvidia/nemotron-3.5-lightning-30b-a3b`, and `openrouter/free`.
+- **Routing & Failover Resilience:** Added heavy-code Gemini routing (`>90 lines` or `>3500 chars`) and truncated-JSON failover & salvage with `v2.2` cache key.
+
 ## [2.0.0] - 2026-12-03
 
 ### Changed

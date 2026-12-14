@@ -334,3 +334,18 @@ describe("SEO & Growth (robots, sitemap, explain pages, study notes)", () => {
     expect(md).toContain("Sets x to 1.");
   });
 });
+
+describe("Privacy disclosure & no-secrets warning", () => {
+  it("PrivacyPage accurately states free-tier AI terms and warns against secrets", async () => {
+    const { default: PrivacyPage } = await import("@/app/privacy/page");
+    render(<PrivacyPage />);
+    expect(screen.getByText(/Google Gemini free tier, NVIDIA NIM, and OpenRouter free routes/i)).toBeInTheDocument();
+    expect(screen.getByText(/Do not submit passwords, API keys, proprietary source code, or personal secrets/i)).toBeInTheDocument();
+  });
+
+  it("explain-languages FAQs do not claim zero training", async () => {
+    const { EXPLAIN_LANGUAGE_LIST } = await import("@/lib/explain-languages");
+    const serialized = JSON.stringify(EXPLAIN_LANGUAGE_LIST);
+    expect(serialized).not.toMatch(/without training|used for AI training|never used for training/i);
+  });
+});
