@@ -144,8 +144,7 @@ def _build_byok_providers(user_llm_key: str, requested_model: str | None = None)
     else:
         # Default: Google Gemini (handles AIzaSy... or standard Gemini API keys)
         client = AsyncOpenAI(api_key=k, base_url="https://generativelanguage.googleapis.com/v1beta/openai/")
-        providers.append((client, "gemini-2.0-flash", "BYOK Gemini 2.0 Flash"))
-        providers.append((client, "gemini-1.5-flash", "BYOK Gemini 1.5 Flash"))
+        providers.append((client, "gemini-3.5-flash-lite", "BYOK Gemini 3.5 Flash-Lite"))
     return providers
 
 
@@ -182,8 +181,7 @@ def _build_streaming_providers(
             providers.append((groq_client, "llama-3.1-8b-instant", "Groq Llama 3.1 8B Backup"))
     elif "gemini" in req:
         if gemini_client:
-            providers.append((gemini_client, "gemini-2.0-flash", "Google Gemini 2.0 Flash"))
-            providers.append((gemini_client, "gemini-1.5-flash", "Google Gemini 1.5 Flash"))
+            providers.append((gemini_client, "gemini-3.5-flash-lite", "Google Gemini 3.5 Flash-Lite"))
         if groq_client:
             providers.append((groq_client, "llama-3.3-70b-versatile", "Groq Fallback"))
     elif "cerebras" in req:

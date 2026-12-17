@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.3] - 2026-12-17
+
+### Fixed
+- **Render Runtime & Wheel Compatibility:** Pinned Python `3.11.11` via `.python-version` and `render.yaml`, and constrained `tree-sitter-language-pack>=1.20.0,<2.0.0` for `manylinux_2_34` wheel compatibility.
+- **Health Endpoint Rate-Limit Exemption:** Exempted `/health`, `/health/live`, `/health/ready`, and `/health/*` from IP rate limiting in `app/api/middleware/rate_limit.py` with a regression test.
+
+### Changed
+- **Streaming Gemini Model Alignment:** Updated `app/services/ai/streaming.py` BYOK and `"gemini"` provider branches from deprecated `gemini-2.0-flash` / `gemini-1.5-flash` to `gemini-3.5-flash-lite` to match `app/services/ai/completion.py`.
+- **Dependency Maintenance:** Merged Dependabot frontend (`tailwind-merge`, `@tailwindcss/postcss`, `lucide-react`, `@supabase/supabase-js`), backend (`psycopg`, `tree-sitter-typescript`), and GitHub Actions (`codeql-action`, `docker/build-push-action`, `upload-artifact`) updates.
+
 ## [2.1.2] - 2026-12-14
 
 ### Changed
