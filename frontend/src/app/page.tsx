@@ -543,8 +543,8 @@ export default function HomePage() {
                   </div>
                   <p className="text-right text-[11px] text-[#52525B]">
                     {user
-                      ? "By clicking Explain, your code is processed via cloud AI (never used for training) and encrypted in your Saved history · "
-                      : "By clicking Explain, your code is processed via cloud AI without training or account storage · "}
+                      ? "Processed by third-party cloud AI providers and encrypted in your Saved history. Don't paste passwords, API keys, or secrets · "
+                      : "Processed by third-party cloud AI providers without account storage. Don't paste passwords, API keys, or secrets · "}
                     <Link href="/privacy" className="underline hover:text-[#18181B]">
                       Privacy Policy
                     </Link>

@@ -20,7 +20,7 @@
 | `asyncpg` | `>=0.29.0` | High-performance asynchronous PostgreSQL driver |
 | `alembic` | `>=1.13.0` | Database schema migrations |
 | `tree-sitter` | `>=0.23.0` | Deterministic concrete syntax tree and AST analysis |
-| `tree-sitter-language-pack` | `>=1.20.0` | Universal multi-language grammar parser fallback |
+| `tree-sitter-language-pack` | `>=1.20.0,<2.0.0` | Universal multi-language grammar parser fallback |
 | `openai` | `>=1.40.0` | Client for Groq, NVIDIA NIM, OpenRouter |
 | `google-genai` | `>=0.1.0` | Client for Google Gemini (`gemini-3.5-flash-lite`) |
 | `redis` | `>=5.0.0` | Redis client for token bucket quotas and cache (with in-memory LRU fallback) |
