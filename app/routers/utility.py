@@ -338,6 +338,9 @@ async def health_live(request: Request = None):
 @router.api_route("/health/ready", methods=["GET", "HEAD"])
 async def health_ready(request: Request = None):
     """Readiness probe for traffic routing. Returns 503 if dependencies fail."""
+    from app.core.config import REDIS_URL
+
+    redis_configured = bool(REDIS_URL) or bool(cache.client)
     redis_ok = False
     if cache.client:
         try:
@@ -345,6 +348,9 @@ async def health_ready(request: Request = None):
             redis_ok = True
         except Exception:
             redis_ok = False
+
+    cache_mode = "redis" if redis_configured else "memory"
+    cache_ok = redis_ok if redis_configured else True
 
     # Check database dependency
     db_ok = True
@@ -355,12 +361,13 @@ async def health_ready(request: Request = None):
     except Exception:
         db_ok = True
 
-    is_ready = redis_ok and db_ok
+    is_ready = cache_ok and db_ok
     status_code = 200 if is_ready else 503
     payload = {
         "status": "ready" if is_ready else "not_ready",
         "redis_connected": redis_ok,
         "database_connected": db_ok,
+        "cache_mode": cache_mode,
     }
     if request and request.method == "HEAD":
         return Response(status_code=status_code, media_type="application/json")

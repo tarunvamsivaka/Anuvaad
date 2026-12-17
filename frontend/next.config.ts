@@ -18,6 +18,39 @@ if (process.env.NODE_ENV === "production" && process.env.STRICT_SUPABASE_CHECK =
 import type { NextConfig } from "next";
 import withPWAInit from "@ducanh2912/next-pwa";
 
+function deriveSupabaseOrigins(rawUrl?: string): { httpOrigin: string; wsOrigin: string } {
+  if (rawUrl) {
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.protocol === "https:") {
+        return {
+          httpOrigin: parsed.origin,
+          wsOrigin: `wss://${parsed.host}`,
+        };
+      }
+    } catch {
+      // Fall back to wildcard Supabase origins for local/CI builds
+    }
+  }
+  return {
+    httpOrigin: "https://*.supabase.co",
+    wsOrigin: "wss://*.supabase.co",
+  };
+}
+
+const { httpOrigin: supabaseOrigin, wsOrigin: supabaseWsOrigin } = deriveSupabaseOrigins(sUrl);
+const connectOrigins = ["'self'", supabaseOrigin, supabaseWsOrigin, "https://anuvaad-fb93.onrender.com"];
+if (process.env.NEXT_PUBLIC_API_URL) {
+  try {
+    const apiOrigin = new URL(process.env.NEXT_PUBLIC_API_URL).origin;
+    if (!connectOrigins.includes(apiOrigin)) {
+      connectOrigins.push(apiOrigin);
+    }
+  } catch {
+    // Ignore invalid NEXT_PUBLIC_API_URL
+  }
+}
+
 const nextConfig: NextConfig = {
   async headers() {
     return [
@@ -28,10 +61,11 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
           {
             key: "Content-Security-Policy",
             value:
-              "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://anuvaad-fb93.onrender.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://*.supabase.co",
+              `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://lh3.googleusercontent.com https://avatars.githubusercontent.com; connect-src ${connectOrigins.join(" ")}; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self' ${supabaseOrigin}`,
           },
         ],
       },

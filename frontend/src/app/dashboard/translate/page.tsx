@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import {
   Copy,
@@ -19,40 +20,67 @@ import { NoticeCard } from "@/components/NoticeCard";
 import { LanguageSelectPill } from "@/components/LanguageSelectPill";
 import { StagedProgressBanner } from "@/components/StagedProgressBanner";
 import { triggerWarmupIfStale } from "@/components/EdgeWarmup";
-import {
-  detectCodeLanguage,
-  explainCodeToEnglish,
-  syncEnglishToCode,
-  type TranslateBlock,
-} from "@/lib/translate-api";
+import { explainCodeToEnglish } from "@/lib/translate-api";
+import { findExplainPreset, formatStudyNotesMarkdown } from "@/lib/explain-languages";
+import { useTranslationWorkbench } from "@/hooks/useTranslationWorkbench";
 
 export default function StudioPage() {
   const { user, session } = useAuth();
-  const [tone, setTone] = useState<"simple" | "student">("simple");
-  const [languageOverride, setLanguageOverride] = useState<string>("auto");
   const [englishView, setEnglishView] = useState<"edit" | "steps">("edit");
-  const [code, setCode] = useState<string>(
-    `# Paste any code here to read it in plain English!\nname = "Maya"\nprint("Hello, " + name + "!")`
-  );
-  const [english, setEnglish] = useState<string>("");
-  const [blocks, setBlocks] = useState<TranslateBlock[]>([]);
   const [activeStepId, setActiveStepId] = useState<string | null>(null);
   const [exampleTrace, setExampleTrace] = useState<string | null>(null);
   const [isExampleLoading, setIsExampleLoading] = useState(false);
-  const [isExplaining, setIsExplaining] = useState(false);
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [flashCode, setFlashCode] = useState(false);
-  const [flashEnglish, setFlashEnglish] = useState(false);
-  const [copiedPane, setCopiedPane] = useState<"code" | "english" | null>(null);
   const [previousCode, setPreviousCode] = useState<string | null>(null);
-  const [saveStatus, setSaveStatus] = useState<"idle" | "saved">("idle");
-  const [notice, setNotice] = useState<{
-    message: string;
-    action: "explain" | "sync" | "example";
-  } | null>(null);
 
-  const detectedLanguage = detectCodeLanguage(code);
-  const effectiveLanguage = languageOverride === "auto" ? detectedLanguage : languageOverride;
+  const {
+    code,
+    setCode,
+    english,
+    setEnglish,
+    language: languageOverride,
+    detectedLanguage,
+    effectiveLanguage,
+    tone,
+    setTone,
+    blocks,
+    loadingExplain: isExplaining,
+    loadingSync: isSyncing,
+    errorNotice: notice,
+    setErrorNotice: setNotice,
+    statusNotice: saveStatus,
+    flashCode,
+    flashEnglish,
+    copiedPane,
+    handleCodeChange,
+    handleLanguageChange: setLanguageOverride,
+    handleExplain,
+    handleSync,
+    handleResetBlank,
+    handleCopy,
+  } = useTranslationWorkbench({
+    initialCode: `# Paste any code here to read it in plain English!\nname = "Maya"\nprint("Hello, " + name + "!")`,
+    accessToken: session?.access_token,
+    isAuthenticated: Boolean(user),
+    onExplainSuccess: (res) => {
+      setActiveStepId(res.blocks?.[0]?.id ?? null);
+      if (user && session?.access_token) {
+        if (res.history_queued !== false) {
+          toast.success("Explained — saving to Saved");
+        } else {
+          toast.success("Explained (history saving is off)");
+        }
+      } else {
+        toast.success("Explained!");
+      }
+    },
+    onSyncSuccess: () => {
+      if (user && session?.access_token) {
+        toast.success("Code updated and auto-saved to Saved!");
+      } else {
+        toast.success("Code updated!");
+      }
+    },
+  });
 
   // Load saved item from History ("Open in Studio") or URL query params
   useEffect(() => {
@@ -73,104 +101,36 @@ export default function StudioPage() {
     }
 
     const params = new URLSearchParams(window.location.search);
+    const qPreset = params.get("preset");
+    const qLang = params.get("lang");
+    if (qPreset) {
+      const matched = findExplainPreset(qPreset, qLang);
+      if (matched) {
+        setCode(matched.example.code);
+        setEnglish(matched.example.plainEnglish);
+        setLanguageOverride(matched.language);
+        return;
+      }
+    }
+    if (qLang) {
+      setLanguageOverride(qLang);
+    }
     const qCode = params.get("code");
     if (qCode) setCode(qCode);
-  }, []);
-
-  useEffect(() => {
-    if (!flashCode) return;
-    const t = setTimeout(() => setFlashCode(false), 950);
-    return () => clearTimeout(t);
-  }, [flashCode]);
-
-  useEffect(() => {
-    if (!flashEnglish) return;
-    const t = setTimeout(() => setFlashEnglish(false), 950);
-    return () => clearTimeout(t);
-  }, [flashEnglish]);
+  }, [setCode, setEnglish, setLanguageOverride]);
 
   function handleNewBlank() {
-    setCode("");
+    handleResetBlank();
     setPreviousCode(null);
-    setEnglish("");
-    setBlocks([]);
     setActiveStepId(null);
     setExampleTrace(null);
-    setLanguageOverride("auto");
     setEnglishView("edit");
-    setSaveStatus("idle");
-    setNotice(null);
-  }
-
-  async function handleExplain() {
-    if (!code.trim()) {
-      setNotice({ message: "Paste some code first so I can explain it.", action: "explain" });
-      return;
-    }
-    setNotice(null);
-    setIsExplaining(true);
-    try {
-      const res = await explainCodeToEnglish({
-        rawCode: code,
-        language: effectiveLanguage,
-        tone,
-        accessToken: session?.access_token,
-      });
-      setEnglish(res.plain_english);
-      setBlocks(Array.isArray(res.blocks) ? res.blocks : []);
-      setActiveStepId(res.blocks?.[0]?.id ?? null);
-      setFlashEnglish(true);
-      if (user && session?.access_token) {
-        setSaveStatus("saved");
-        toast.success("Explained and auto-saved to Saved!");
-      } else {
-        toast.success("Explained!");
-      }
-    } catch (err) {
-      setNotice({
-        message: err instanceof Error ? err.message : "Could not explain this code right now.",
-        action: "explain",
-      });
-    } finally {
-      setIsExplaining(false);
-    }
   }
 
   async function handleUpdateCode() {
-    if (!english.trim()) {
-      setNotice({ message: "Write or edit the plain English first.", action: "sync" });
-      return;
-    }
-    setNotice(null);
-    setIsSyncing(true);
-    try {
-      const res = await syncEnglishToCode({
-        originalCode: code || "# empty",
-        updatedEnglish: english,
-        language: effectiveLanguage,
-        tone,
-        accessToken: session?.access_token,
-      });
-      setPreviousCode(code);
-      setCode(res.updated_code);
-      if (Array.isArray(res.blocks) && res.blocks.length > 0) {
-        setBlocks(res.blocks);
-      }
-      setFlashCode(true);
-      if (user && session?.access_token) {
-        setSaveStatus("saved");
-        toast.success("Code updated and auto-saved to Saved!");
-      } else {
-        toast.success("Code updated!");
-      }
-    } catch (err) {
-      setNotice({
-        message: err instanceof Error ? err.message : "Could not update the code right now.",
-        action: "sync",
-      });
-    } finally {
-      setIsSyncing(false);
-    }
+    await handleSync({
+      onBeforeCodeUpdate: (prev) => setPreviousCode(prev),
+    });
   }
 
   async function handleTryExample() {
@@ -196,13 +156,6 @@ export default function StudioPage() {
     } finally {
       setIsExampleLoading(false);
     }
-  }
-
-  async function handleCopy(which: "code" | "english", value: string) {
-    if (!value) return;
-    await navigator.clipboard.writeText(value);
-    setCopiedPane(which);
-    setTimeout(() => setCopiedPane(null), 1600);
   }
 
   return (
@@ -332,7 +285,7 @@ export default function StudioPage() {
             <textarea
               aria-label="Your Code"
               value={code}
-              onChange={(e) => setCode(e.target.value)}
+              onChange={(e) => handleCodeChange(e.target.value)}
               onFocus={triggerWarmupIfStale}
               onKeyDown={(e) => {
                 if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
@@ -346,25 +299,36 @@ export default function StudioPage() {
               className="w-full flex-1 resize-y rounded-xl border border-[#E6E1D8] bg-white p-4 font-mono text-[13px] leading-relaxed text-[#18181B] placeholder:text-[#9CA3AF] focus:border-[#C25934] focus:outline-none"
             />
 
-            <div className="mt-4 flex justify-end">
-              <button
-                type="button"
-                onClick={handleExplain}
-                disabled={isExplaining}
-                className="inline-flex items-center gap-2 rounded-full bg-[#B44B27] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#9A3D1E] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B44B27]"
-              >
-                {isExplaining ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    Explaining...
-                  </>
-                ) : (
-                  <>
-                    Explain in English
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </>
-                )}
-              </button>
+            <div className="mt-4 flex flex-col items-end gap-1.5">
+              <div className="flex items-center gap-3">
+                <span className="hidden sm:inline text-xs text-[#6B7280]">Ctrl+↵</span>
+                <button
+                  type="button"
+                  onClick={handleExplain}
+                  disabled={isExplaining}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#B44B27] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#9A3D1E] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B44B27]"
+                >
+                  {isExplaining ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      Explaining...
+                    </>
+                  ) : (
+                    <>
+                      Explain in English
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </>
+                  )}
+                </button>
+              </div>
+              <p className="text-right text-[11px] text-[#52525B]">
+                {user
+                  ? "Processed by third-party cloud AI providers and encrypted in your Saved history. Don't paste passwords, API keys, or secrets · "
+                  : "Processed by third-party cloud AI providers without account storage. Don't paste passwords, API keys, or secrets · "}
+                <Link href="/privacy" className="underline hover:text-[#18181B]">
+                  Privacy Policy
+                </Link>
+              </p>
             </div>
           </div>
 
@@ -408,23 +372,42 @@ export default function StudioPage() {
                   </button>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => handleCopy("english", english)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6E1D8] bg-white px-2.5 py-1 text-xs font-medium text-[#4B5563] hover:text-[#18181B]"
-              >
-                {copiedPane === "english" ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-[#2E6F5E]" aria-hidden="true" />
-                    Copied
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    Copy
-                  </>
-                )}
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!english) return;
+                    const md = formatStudyNotesMarkdown({
+                      language: effectiveLanguage,
+                      code,
+                      plainEnglish: english,
+                    });
+                    await navigator.clipboard.writeText(md);
+                    toast.success("Study notes copied as Markdown!");
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6E1D8] bg-white px-2.5 py-1 text-xs font-medium text-[#4B5563] hover:text-[#18181B]"
+                >
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  Copy Markdown
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleCopy("english", english)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6E1D8] bg-white px-2.5 py-1 text-xs font-medium text-[#4B5563] hover:text-[#18181B]"
+                >
+                  {copiedPane === "english" ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-[#2E6F5E]" aria-hidden="true" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      Copy
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             <StagedProgressBanner mode="explain" active={isExplaining} />

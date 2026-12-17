@@ -215,3 +215,292 @@ def test_cache_expire_only_on_first_hit_and_user_stats_prefix_invalidation():
 
     asyncio.run(rc.delete_prefix("user_stats:u@example.com"))
     assert ("delete", ("user_stats:u@example.com:None",)) in calls
+
+
+def test_user_subscription_code_history_opt_in_defaults_true_and_respects_false(monkeypatch):
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from app.models.db_models import UserSubscription
+    from app.repositories import privacy
+
+    engine = create_engine("sqlite:///:memory:")
+    UserSubscription.__table__.create(engine)
+    with Session(engine) as session:
+        sub = UserSubscription(user_email="test@example.com")
+        session.add(sub)
+        session.flush()
+        assert sub.code_history_opt_in is True
+
+    monkeypatch.setattr(
+        privacy,
+        "_get_subscription_row",
+        AsyncMock(return_value=SimpleNamespace(cloud_processing_consent_at=None, code_history_opt_in=False)),
+    ) if hasattr(privacy, "_get_subscription_row") else None
+
+    class FakeResult:
+        def scalar_one_or_none(self):
+            return SimpleNamespace(cloud_processing_consent_at=None, code_history_opt_in=False)
+
+    class FakeSession:
+        async def execute(self, *args, **kwargs):
+            return FakeResult()
+
+    class FakeSessionCtx:
+        async def __aenter__(self):
+            return FakeSession()
+
+        async def __aexit__(self, *args):
+            return False
+
+    monkeypatch.setattr(privacy, "AsyncSessionLocal", lambda: FakeSessionCtx())
+    prefs = asyncio.run(privacy.get_preferences("optout@example.com"))
+    assert prefs["code_history"] is False
+
+
+def test_completion_excludes_cerebras_and_deepseek_by_default(monkeypatch):
+    from unittest.mock import MagicMock
+
+    from app.services.ai import completion
+
+    monkeypatch.delenv("ENABLE_EXTENDED_PROVIDERS", raising=False)
+
+    fake_resp = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content='{"summary":"ok","blocks":[]}'))]
+    )
+    groq_client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=AsyncMock(return_value=fake_resp)))
+    )
+    cerebras_getter = MagicMock(return_value=object())
+    deepseek_getter = MagicMock(return_value=object())
+
+    monkeypatch.setattr(completion, "_gw", lambda name, default: getattr(completion, name, default))
+    monkeypatch.setattr(completion, "_get_groq_client", lambda: groq_client)
+    monkeypatch.setattr(completion, "_get_gemini_client", lambda: None)
+    monkeypatch.setattr(completion, "_get_nvidia_client", lambda: None)
+    monkeypatch.setattr(completion, "_get_openrouter_client", lambda: None)
+    monkeypatch.setattr(completion, "_get_cerebras_client", cerebras_getter)
+    monkeypatch.setattr(completion, "_get_deepseek_client", deepseek_getter)
+    monkeypatch.setattr(completion, "check_and_track_groq_limits", AsyncMock(return_value=True))
+    monkeypatch.setattr(completion, "_inject_symbol_contract", AsyncMock(return_value="sys"))
+
+    text, model = asyncio.run(completion.get_completion(prompt="x = 1", system_instruction="sys", mode="explanation"))
+    assert "ok" in text
+    assert model == "Groq GPT-OSS 120B"
+    cerebras_getter.assert_not_called()
+    deepseek_getter.assert_not_called()
+
+
+def test_v2_zero_billing_routes_not_mounted(monkeypatch):
+    monkeypatch.setenv("ENABLE_ENTERPRISE_ROUTERS", "false")
+    monkeypatch.setenv("ENABLE_BILLING", "false")
+    paths = [getattr(route, "path", "") for route in app.routes]
+    forbidden = [p for p in paths if any(tok in p.lower() for tok in ("/billing", "/stripe", "/razorpay"))]
+    assert forbidden == []
+
+
+def test_get_preferences_fails_closed_on_db_error_and_quota_blocks_without_consent(monkeypatch):
+    from fastapi import HTTPException
+    from starlette.requests import Request
+
+    from app.core.quota import enforce_quotas_and_protection
+    from app.repositories import privacy
+
+    class BrokenSessionCtx:
+        async def __aenter__(self):
+            raise RuntimeError("db unavailable")
+
+        async def __aexit__(self, *args):
+            return False
+
+    monkeypatch.setattr(privacy, "AsyncSessionLocal", lambda: BrokenSessionCtx())
+    prefs = asyncio.run(privacy.get_preferences("student@example.com"))
+    assert prefs == {"cloud_processing": False, "code_history": False}
+
+    monkeypatch.setenv("TESTING", "false")
+    monkeypatch.setattr(
+        privacy, "get_preferences", AsyncMock(return_value={"cloud_processing": False, "code_history": True})
+    )
+    req = Request({"type": "http", "headers": []})
+    with pytest.raises(HTTPException) as exc_info:
+        asyncio.run(enforce_quotas_and_protection(req, "student@example.com", 20))
+    assert exc_info.value.status_code == 403
+
+
+def test_completion_fails_over_on_truncated_json(monkeypatch):
+    from app.services.ai import completion
+
+    monkeypatch.delenv("ENABLE_EXTENDED_PROVIDERS", raising=False)
+    monkeypatch.setenv("GROQ_API_KEY", "test-groq")
+
+    truncated_resp = SimpleNamespace(
+        choices=[
+            SimpleNamespace(
+                message=SimpleNamespace(content='{"summary": "Java cashier", "blocks": [{"id": "b1"'),
+                finish_reason="length",
+            )
+        ]
+    )
+    valid_json = '{"summary": "Adds two numbers.", "blocks": [{"id": "b1", "code_snippet": "x=1", "english_translation": "Sets x to 1."}]}'
+    valid_resp = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content=valid_json), finish_reason="stop")]
+    )
+
+    groq_client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=AsyncMock(return_value=truncated_resp)))
+    )
+    gemini_client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=AsyncMock(return_value=valid_resp)))
+    )
+
+    monkeypatch.setattr(completion, "_gw", lambda name, default: getattr(completion, name, default))
+    monkeypatch.setattr(completion, "_get_groq_client", lambda: groq_client)
+    monkeypatch.setattr(completion, "_get_gemini_client", lambda: gemini_client)
+    monkeypatch.setattr(completion, "_get_nvidia_client", lambda: None)
+    monkeypatch.setattr(completion, "_get_openrouter_client", lambda: None)
+    monkeypatch.setattr(completion, "check_and_track_groq_limits", AsyncMock(return_value=True))
+    monkeypatch.setattr(completion, "_inject_symbol_contract", AsyncMock(return_value="sys"))
+
+    text, model = asyncio.run(
+        completion.get_completion(
+            prompt="int x = 1;",
+            system_instruction="sys",
+            mode="explanation",
+            response_format="json_object",
+        )
+    )
+    assert model == "Google Gemini 3.5 Flash-Lite"
+    assert "Sets x to 1." in text
+
+
+def test_heavy_code_prefers_gemini_first(monkeypatch):
+    from app.services.ai import completion
+
+    monkeypatch.delenv("ENABLE_EXTENDED_PROVIDERS", raising=False)
+    monkeypatch.setenv("GROQ_API_KEY", "test-groq")
+
+    call_order: list[str] = []
+
+    async def gemini_create(**kwargs):
+        call_order.append("gemini")
+        return SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(
+                        content='{"summary": "Ok", "blocks": [{"id": "b1", "code_snippet": "a", "english_translation": "Does a."}]}'
+                    ),
+                    finish_reason="stop",
+                )
+            ]
+        )
+
+    async def groq_create(**kwargs):
+        call_order.append("groq")
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="{}"), finish_reason="stop")])
+
+    gemini_client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=gemini_create)))
+    groq_client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=groq_create)))
+
+    monkeypatch.setattr(completion, "_gw", lambda name, default: getattr(completion, name, default))
+    monkeypatch.setattr(completion, "_get_groq_client", lambda: groq_client)
+    monkeypatch.setattr(completion, "_get_gemini_client", lambda: gemini_client)
+    monkeypatch.setattr(completion, "_get_nvidia_client", lambda: None)
+    monkeypatch.setattr(completion, "_get_openrouter_client", lambda: None)
+    monkeypatch.setattr(completion, "check_and_track_groq_limits", AsyncMock(return_value=True))
+    monkeypatch.setattr(completion, "_inject_symbol_contract", AsyncMock(return_value="sys"))
+
+    _, model = asyncio.run(
+        completion.get_completion(
+            prompt="class Big {}",
+            system_instruction="sys",
+            mode="explanation",
+            response_format="json_object",
+            prefer_long_context=True,
+        )
+    )
+    assert model == "Google Gemini 3.5 Flash-Lite"
+    assert call_order == ["gemini"]
+
+
+def test_parse_explanation_salvages_truncated_json():
+    from app.routers.translate.code_to_english import (
+        _parse_explanation_response,
+        format_plain_english_response,
+        normalize_blocks,
+    )
+
+    truncated = (
+        '{\n  "summary": "This Java program counts change.",\n'
+        '  "blocks": [\n'
+        '    {"id": "block_1", "code_snippet": "int n;", "english_translation": "Creates a variable called n."},\n'
+        '    {"id": "block_2", "code_snippet": "n = 5;", "english_translation": "Sets n to 5."},\n'
+        '    {"id": "block_3", "code_snippet": "System.out.println(n);", "english_translation": "Prints'
+    )
+    parsed = _parse_explanation_response(truncated, "int n;\nn = 5;")
+    assert parsed.get("_recovered") is True
+    assert parsed["summary"] == "This Java program counts change."
+    assert len(parsed["blocks"]) == 2
+
+    blocks = normalize_blocks(parsed, model_used="Google Gemini 3.5 Flash-Lite", tier="free")
+    plain = format_plain_english_response(blocks, summary=parsed["summary"], tone="simple")
+    assert "Creates a variable called n." in plain
+    assert "Sets n to 5." in plain
+    assert "{" not in plain
+    assert '"block_1"' not in plain
+
+
+def test_parse_explanation_rejects_unrecoverable_json():
+    from app.routers.translate.code_to_english import _parse_explanation_response
+
+    broken = '{\n  "summary": "Broken",\n  "blocks": [\n    {"id": "block_1", "code_snippet": "x=1"'
+    with pytest.raises(ValueError, match="Malformed JSON explanation"):
+        _parse_explanation_response(broken, "x=1")
+
+
+def test_recovered_explanation_skips_redis_cache(client):
+    truncated = (
+        '{"summary": "Adds numbers.", "blocks": ['
+        '{"id": "b1", "code_snippet": "def add(a, b):", "english_translation": "Defines add."},'
+        '{"id": "b2", "code_snippet": "return a + b", "english_translation": "Returns'
+    )
+    put_mock = AsyncMock()
+    with (
+        patch("app.routers.translate.code_to_english.cache.get", new_callable=AsyncMock, return_value=None),
+        patch("app.routers.translate.code_to_english.cache.put", put_mock),
+        patch(
+            "app.routers.translate.code_to_english.get_completion",
+            new_callable=AsyncMock,
+            return_value=(truncated, "OpenRouter Free"),
+        ),
+    ):
+        res = client.post(
+            "/api/v1/translate/code-to-english",
+            json={"raw_code": "def add(a, b):\n    return a + b", "language": "python", "tone": "simple"},
+        )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert "_recovered" not in body
+    assert "Defines add." in body["plain_english"]
+    put_mock.assert_not_awaited()
+
+
+def test_health_includes_coop_and_hardened_csp(client):
+    res = client.get("/health")
+    assert res.status_code == 200
+    assert res.headers.get("Cross-Origin-Opener-Policy") == "same-origin"
+    csp = res.headers.get("Content-Security-Policy", "")
+    assert "object-src 'none'" in csp
+
+
+def test_root_health_endpoints_never_rate_limited(client, monkeypatch):
+    import app.api.middleware.rate_limit as rl
+
+    monkeypatch.setattr(rl, "RATE_LIMIT_IP_MAX", 2)
+    with patch.object(rl.cache, "incr_rate_limit", new_callable=AsyncMock, return_value=999):
+        for _ in range(5):
+            res = client.get("/health", headers={"X-Forwarded-For": "203.0.113.10"})
+            assert res.status_code == 200
+        for endpoint in ("/health/live", "/health/ready"):
+            res = client.get(endpoint, headers={"X-Forwarded-For": "203.0.113.10"})
+            assert res.status_code != 429

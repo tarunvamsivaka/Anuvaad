@@ -46,6 +46,19 @@ int main() {
     expect(detectCodeLanguage("<div>Hello</div>")).toBe("html");
     expect(detectCodeLanguage("SELECT * FROM users;")).toBe("sql");
   });
+
+  it("detects C#, PHP, Ruby, Bash, Kotlin, and CSS", () => {
+    expect(detectCodeLanguage("using System;\nConsole.WriteLine(\"Hi\");")).toBe("csharp");
+    expect(detectCodeLanguage("<?php\n$name = 'Anuvaad';\necho $name;")).toBe("php");
+    expect(detectCodeLanguage("def greet\n  puts 'hi'\nend")).toBe("ruby");
+    expect(detectCodeLanguage("#!/bin/bash\necho \"hello\"")).toBe("bash");
+    expect(detectCodeLanguage("fun main() {\n  val x = 1\n  println(x)\n}")).toBe("kotlin");
+    expect(detectCodeLanguage(".card {\n  color: #18181B;\n}")).toBe("css");
+  });
+
+  it("detects Java with import java.* without misclassifying as Python", () => {
+    expect(detectCodeLanguage("import java.util.*;\nclass Cashier { int n; }")).toBe("java");
+  });
 });
 
 describe("NoticeCard (Anuvaad V2)", () => {
@@ -272,5 +285,67 @@ describe("SharedTranslationClient (/share/[id])", () => {
     expect(screen.getByText("print('hi')")).toBeInTheDocument();
     expect(screen.getByText("Shows hi on screen.")).toBeInTheDocument();
     expect(screen.queryByText(/ZDR-PROTECTED/)).not.toBeInTheDocument();
+  });
+});
+
+describe("SEO & Growth (robots, sitemap, explain pages, study notes)", () => {
+  it("robots() returns clean V2 rules without deleted V1 paths", async () => {
+    const { default: robots } = await import("@/app/robots");
+    const result = robots();
+    const rule = Array.isArray(result.rules) ? result.rules[0] : result.rules;
+    const disallow = Array.isArray(rule.disallow) ? rule.disallow : [rule.disallow];
+    expect(rule.allow).toBe("/");
+    expect(disallow).toEqual(["/api/", "/dashboard/saved"]);
+    expect(disallow.join(",")).not.toMatch(/settings|billing|team|workspace/);
+  });
+
+  it("sitemap() includes / and all 6 /explain/* URLs and excludes /signin", async () => {
+    const { default: sitemap } = await import("@/app/sitemap");
+    const entries = sitemap();
+    const urls = entries.map((e) => e.url);
+    expect(urls.some((u) => u.endsWith("/"))).toBe(true);
+    for (const slug of ["python", "java", "c", "cpp", "javascript", "sql"]) {
+      expect(urls.some((u) => u.endsWith(`/explain/${slug}`))).toBe(true);
+    }
+    expect(urls.some((u) => u.includes("/signin"))).toBe(false);
+  });
+
+  it("generateStaticParams() returns all 6 language slugs with valid examples and FAQs", async () => {
+    const { generateStaticParams } = await import("@/app/explain/[lang]/page");
+    const { getExplainLanguage } = await import("@/lib/explain-languages");
+    const params = generateStaticParams();
+    expect(params.map((p) => p.lang).sort()).toEqual(["c", "cpp", "java", "javascript", "python", "sql"]);
+    for (const { lang } of params) {
+      const cfg = getExplainLanguage(lang);
+      expect(cfg).toBeDefined();
+      expect(cfg!.examples.length).toBeGreaterThanOrEqual(2);
+      expect(cfg!.faqs.length).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("formatStudyNotesMarkdown() produces fenced code and plain English explanation", async () => {
+    const { formatStudyNotesMarkdown } = await import("@/lib/explain-languages");
+    const md = formatStudyNotesMarkdown({
+      language: "java",
+      code: "int x = 1;",
+      plainEnglish: "Sets x to 1.",
+    });
+    expect(md).toContain("```java\nint x = 1;\n```");
+    expect(md).toContain("Sets x to 1.");
+  });
+});
+
+describe("Privacy disclosure & no-secrets warning", () => {
+  it("PrivacyPage accurately states free-tier AI terms and warns against secrets", async () => {
+    const { default: PrivacyPage } = await import("@/app/privacy/page");
+    render(<PrivacyPage />);
+    expect(screen.getByText(/Google Gemini free tier, NVIDIA NIM, and OpenRouter free routes/i)).toBeInTheDocument();
+    expect(screen.getByText(/Do not submit passwords, API keys, proprietary source code, or personal secrets/i)).toBeInTheDocument();
+  });
+
+  it("explain-languages FAQs do not claim zero training", async () => {
+    const { EXPLAIN_LANGUAGE_LIST } = await import("@/lib/explain-languages");
+    const serialized = JSON.stringify(EXPLAIN_LANGUAGE_LIST);
+    expect(serialized).not.toMatch(/without training|used for AI training|never used for training/i);
   });
 });
