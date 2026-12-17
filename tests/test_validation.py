@@ -134,7 +134,6 @@ class TestResponseNormalization:
         assert result[0]["id"] == "b2"
 
     def test_normalize_raises_on_no_usable_blocks(self):
-        import pytest
 
         from main import normalize_blocks
 
@@ -142,7 +141,6 @@ class TestResponseNormalization:
             normalize_blocks([{"id": "b1", "code_snippet": "", "english_translation": ""}])
 
     def test_normalize_raises_on_non_list(self):
-        import pytest
 
         from main import normalize_blocks
 
@@ -229,7 +227,6 @@ class TestSecurityValidation:
         assert sanitise_input(valid_code, "test") == valid_code
 
     def test_binary_input_rejected(self):
-        import pytest
         from fastapi import HTTPException
 
         from main import validate_code_input
@@ -242,7 +239,6 @@ class TestSecurityValidation:
         assert "too many non-printable characters" in exc.value.detail.lower()
 
     def test_spam_ignore_lines_rejected(self):
-        import pytest
         from fastapi import HTTPException
 
         from main import validate_code_input
@@ -327,56 +323,6 @@ class TestEnglishToCodeSanitisation:
         # Plain code (no injection) must pass through unchanged
         clean_code = "def hello():\n    return 'world'"
         assert sanitise_input(clean_code, mode) == clean_code
-
-
-# ── TEST-03: Webhook idempotency ──
-
-
-@pytest.mark.skipif(
-    os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
-    reason="Enterprise routers disabled in V2",
-)
-class TestWebhookIdempotency:
-    """TEST-03: Razorpay webhook duplicate event guard."""
-
-    def test_duplicate_event_returns_duplicate_status(self, client):
-        """Second call with the same X-Razorpay-Event-Id must return status=duplicate."""
-        from unittest.mock import AsyncMock, MagicMock, patch
-
-        event_id = "evt_idempotency_test_001"
-        headers = {
-            "X-Razorpay-Event-Id": event_id,
-            "X-Razorpay-Signature": "mock_sig",
-            "Content-Type": "application/json",
-        }
-
-        # Billing idempotency: cache.get() → None (first), "1" (second)
-        # cache.put() stores the event after first processing
-        call_count = {"n": 0}
-
-        async def mock_cache_get(key):
-            call_count["n"] += 1
-            return None if call_count["n"] == 1 else "1"
-
-        mock_utility = MagicMock()
-        mock_utility.verify_webhook_signature = MagicMock(return_value=True)
-        mock_rzp_client = MagicMock()
-        mock_rzp_client.utility = mock_utility
-
-        with (
-            patch("app.routers.billing.razorpay_client", mock_rzp_client),
-            patch("app.routers.billing.RAZORPAY_WEBHOOK_SECRET", "mock_secret"),
-            patch("app.routers.billing.cache") as mock_cache,
-        ):
-            mock_cache.get = mock_cache_get
-            mock_cache.put = AsyncMock(return_value=None)
-
-            _r1 = client.post("/api/webhook/razorpay", content=b'{"event":"test"}', headers=headers)
-            r2 = client.post("/api/webhook/razorpay", content=b'{"event":"test"}', headers=headers)
-
-        # Second call with duplicate event ID must return {status: duplicate}
-        assert r2.status_code == 200
-        assert r2.json().get("status") == "duplicate"
 
 
 # ── TEST: BACK-01 sys.modules hack removed ──

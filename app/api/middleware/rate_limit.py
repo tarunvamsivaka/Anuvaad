@@ -33,6 +33,9 @@ async def rate_limit_middleware(request: Request, call_next):
     # must NEVER be rate-limited, as 429 triggers false server failure alerts and deploy rollbacks.
     path = request.url.path.rstrip("/")
     if path in (
+        "/health",
+        "/health/live",
+        "/health/ready",
         "/api/health",
         "/api/health/live",
         "/api/health/ready",
@@ -43,7 +46,7 @@ async def rate_limit_middleware(request: Request, call_next):
         "/api/v1/health/detailed",
         "/api/metrics",
         "/api/v1/metrics",
-    ) or path.startswith(("/api/health/", "/api/v1/health/")):
+    ) or path.startswith(("/health/", "/api/health/", "/api/v1/health/")):
         return await call_next(request)
 
     client_ip = get_client_ip(request)

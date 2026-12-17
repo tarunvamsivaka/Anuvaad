@@ -2,7 +2,7 @@ import uuid
 from datetime import UTC, datetime
 
 from pgvector.sqlalchemy import HALFVEC
-from sqlalchemy import BigInteger, Boolean, Column, Date, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import BigInteger, Boolean, Column, Date, DateTime, ForeignKey, Index, Integer, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
 
@@ -34,7 +34,7 @@ class UserSubscription(Base):
     current_period_end = Column(DateTime(timezone=True), nullable=True)
     onboarded = Column(Boolean, default=False)
     cloud_processing_consent_at = Column(DateTime(timezone=True), nullable=True)
-    code_history_opt_in = Column(Boolean, default=False, nullable=False)
+    code_history_opt_in = Column(Boolean, default=True, server_default=text("true"), nullable=False)
     razorpay_subscription_id = Column(Text, nullable=True, index=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
 

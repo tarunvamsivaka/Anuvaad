@@ -14,11 +14,10 @@ import os
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
 
 from app.core.quota import (
     check_and_track_groq_limits,
-    enforce_quotas_and_protection,
     raise_quota_429,
 )
 from app.domain.quota.policy import compute_quota_policy
@@ -106,70 +105,6 @@ class TestQuotaPolicyExtremeInputs:
             assert p.daily_limit == -1
             assert p.char_limit == -1
             assert p.cooldown == 0
-
-
-@pytest.mark.skipif(
-    os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
-    reason="Legacy V1 tier/char limits replaced in V2",
-)
-class TestCharacterBoundaryEnforcement:
-    """Stress test character count boundaries in enforce_quotas_and_protection()."""
-
-    @pytest.mark.asyncio
-    async def test_zero_characters_input(self):
-        req = MagicMock(spec=Request)
-        req.client.host = "127.0.0.1"
-        req.headers = {}
-        with patch("app.core.quota.cache.incr_rate_limit", new_callable=AsyncMock, return_value=1):
-            is_pro, daily_limit, deduct, cooldown = await enforce_quotas_and_protection(req, email=None, char_count=0)
-            assert is_pro is False
-            assert daily_limit == 5
-
-    @pytest.mark.asyncio
-    async def test_guest_4000_pass_4001_fail(self):
-        req = MagicMock(spec=Request)
-        req.client.host = "127.0.0.1"
-        req.headers = {}
-
-        with patch("app.core.quota.cache.incr_rate_limit", new_callable=AsyncMock, return_value=1):
-            # 4000 chars -> pass
-            await enforce_quotas_and_protection(req, email=None, char_count=4000)
-
-            # 4001 chars -> HTTP 413
-            with pytest.raises(HTTPException) as exc_info:
-                await enforce_quotas_and_protection(req, email=None, char_count=4001)
-            assert exc_info.value.status_code == 413
-
-    @pytest.mark.asyncio
-    async def test_pro_50000_pass_50001_fail(self):
-        req = MagicMock(spec=Request)
-        req.headers = {}
-
-        with patch("app.core.quota.get_user_pro_status", new_callable=AsyncMock, return_value=True):
-            # 50000 chars -> pass
-            await enforce_quotas_and_protection(req, email="pro@example.com", char_count=50000)
-
-            # 50001 chars -> HTTP 413 (absolute hard max)
-            with pytest.raises(HTTPException) as exc_info:
-                await enforce_quotas_and_protection(req, email="pro@example.com", char_count=50001)
-            assert exc_info.value.status_code == 413
-
-    @pytest.mark.asyncio
-    async def test_emergency_mode_char_cap_overrides(self):
-        req = MagicMock(spec=Request)
-        req.client.host = "127.0.0.1"
-        req.headers = {}
-
-        with (
-            patch("app.core.quota.get_active_protection_mode", new_callable=AsyncMock, return_value="EMERGENCY"),
-            patch("app.core.quota.cache.incr_rate_limit", new_callable=AsyncMock, return_value=1),
-        ):
-            # Guest in EMERGENCY mode: 300 chars max
-            await enforce_quotas_and_protection(req, email=None, char_count=300)
-
-            with pytest.raises(HTTPException) as exc_info:
-                await enforce_quotas_and_protection(req, email=None, char_count=301)
-            assert exc_info.value.status_code == 413
 
 
 class TestStructured429Payloads:

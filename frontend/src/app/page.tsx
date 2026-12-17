@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Copy, Check, ArrowRight, ArrowLeft, Sparkles, Loader2 } from "lucide-react";
@@ -22,11 +22,8 @@ import {
   StepMagicPencilDoodle,
 } from "@/components/EditorialDoodles";
 import { useAuth } from "@/lib/auth-context";
-import {
-  detectCodeLanguage,
-  explainCodeToEnglish,
-  syncEnglishToCode,
-} from "@/lib/translate-api";
+import { formatStudyNotesMarkdown } from "@/lib/explain-languages";
+import { useTranslationWorkbench } from "@/hooks/useTranslationWorkbench";
 
 interface PresetItem {
   id: string;
@@ -162,37 +159,163 @@ Step by step:
       },
     ],
   },
+  {
+    id: "java-cashier",
+    label: "Cashier (Java)",
+    language: "java",
+    code: `import java.util.*;
+class Cashier {
+    public static int countQuarters(int cents) {
+        return cents / 25;
+    }
+}`,
+    simpleEnglish: `What this does:
+Calculates how many 25-cent quarters fit into a given number of cents.
+
+Step by step:
+1. Import Java's utility tools.
+2. Create a Cashier helper with a countQuarters method.
+3. Divide cents by 25 and return the whole number of quarters.`,
+    studentEnglish: `Overview:
+Defines a Cashier class with a static integer division method countQuarters(cents).
+
+Step-by-step logic:
+1. Import java.util.* package utilities.
+2. Declare class Cashier and static method countQuarters(int cents).
+3. Return cents / 25 using integer division.`,
+    magicEdits: [
+      {
+        label: "Count dimes (10 cents)",
+        updatedEnglish: `What this does:
+Calculates how many 10-cent dimes fit into a given number of cents.
+
+Step by step:
+1. Import Java's utility tools.
+2. Create a Cashier helper with a countDimes method.
+3. Divide cents by 10 and return the whole number of dimes.`,
+      },
+    ],
+  },
+  {
+    id: "c-max",
+    label: "Find Max (C)",
+    language: "c",
+    code: `#include <stdio.h>
+int findMax(int arr[], int n) {
+    int max = arr[0];
+    for (int i = 1; i < n; i++) {
+        if (arr[i] > max) max = arr[i];
+    }
+    return max;
+}`,
+    simpleEnglish: `What this does:
+Finds the biggest number inside a list of numbers.
+
+Step by step:
+1. Start by assuming the first number is the biggest.
+2. Check each remaining number one by one; if it is larger, remember it instead.
+3. Return the biggest number found.`,
+    studentEnglish: `Overview:
+Scans an integer array of length n and returns its maximum value.
+
+Step-by-step logic:
+1. Initialize max = arr[0].
+2. Iterate i from 1 to n - 1; update max whenever arr[i] > max.
+3. Return max.`,
+    magicEdits: [
+      {
+        label: "Find minimum instead",
+        updatedEnglish: `What this does:
+Finds the smallest number inside a list of numbers.
+
+Step by step:
+1. Start by assuming the first number is the smallest.
+2. Check each remaining number one by one; if it is smaller, remember it instead.
+3. Return the smallest number found.`,
+      },
+    ],
+  },
+  {
+    id: "sql-top-customers",
+    label: "Top Spenders (SQL)",
+    language: "sql",
+    code: `SELECT c.name, SUM(o.total) AS spent
+FROM customers c
+JOIN orders o ON o.customer_id = c.id
+GROUP BY c.name
+ORDER BY spent DESC;`,
+    simpleEnglish: `What this does:
+Lists every customer and how much money they spent in total, from highest to lowest.
+
+Step by step:
+1. Match each customer with their orders.
+2. Group the rows by customer name and add up their order totals.
+3. Sort the list from highest spender to lowest.`,
+    studentEnglish: `Overview:
+Aggregates total order spend per customer using an INNER JOIN and GROUP BY.
+
+Step-by-step logic:
+1. Join customers c with orders o on customer_id.
+2. Group by c.name and compute SUM(o.total) AS spent.
+3. Order descending by spent.`,
+    magicEdits: [
+      {
+        label: "Only top 5 customers",
+        updatedEnglish: `What this does:
+Lists only the top 5 customers who spent the most money in total.
+
+Step by step:
+1. Match each customer with their orders.
+2. Group by customer name, sum their order totals, sort highest first, and keep only the top 5.`,
+      },
+    ],
+  },
 ];
 
 export default function HomePage() {
   const { user, session } = useAuth();
   const [activePresetId, setActivePresetId] = useState<string>(PRESETS[0].id);
-  const [tone, setTone] = useState<"simple" | "student">("simple");
-  const [languageOverride, setLanguageOverride] = useState<string>("auto");
-  const [code, setCode] = useState<string>(PRESETS[0].code);
-  const [english, setEnglish] = useState<string>(PRESETS[0].simpleEnglish);
-  const [isExplaining, setIsExplaining] = useState(false);
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [flashCode, setFlashCode] = useState(false);
-  const [flashEnglish, setFlashEnglish] = useState(false);
-  const [copiedPane, setCopiedPane] = useState<"code" | "english" | null>(null);
-  const [notice, setNotice] = useState<{ message: string; action: "explain" | "sync" } | null>(null);
 
-  const detectedLanguage = detectCodeLanguage(code);
-  const effectiveLanguage = languageOverride === "auto" ? detectedLanguage : languageOverride;
+  const {
+    code,
+    setCode,
+    english,
+    setEnglish,
+    language: languageOverride,
+    detectedLanguage,
+    effectiveLanguage,
+    tone,
+    setTone,
+    loadingExplain: isExplaining,
+    loadingSync: isSyncing,
+    errorNotice: notice,
+    setErrorNotice: setNotice,
+    flashCode,
+    setFlashCode,
+    flashEnglish,
+    setFlashEnglish,
+    copiedPane,
+    handleCodeChange,
+    handleLanguageChange: setLanguageOverride,
+    handleExplain,
+    handleSync,
+    handleCopy,
+  } = useTranslationWorkbench({
+    initialCode: PRESETS[0].code,
+    initialEnglish: PRESETS[0].simpleEnglish,
+    accessToken: session?.access_token,
+    isAuthenticated: Boolean(user),
+    onExplainSuccess: () => {
+      if (session?.access_token) {
+        toast.success("Explained and saved to your history!");
+      }
+    },
+    onSyncSuccess: () => {
+      toast.success(session?.access_token ? "Code updated & saved!" : "Code updated!");
+    },
+  });
+
   const activePreset = PRESETS.find((p) => p.id === activePresetId) || PRESETS[0];
-
-  useEffect(() => {
-    if (!flashCode) return;
-    const t = setTimeout(() => setFlashCode(false), 950);
-    return () => clearTimeout(t);
-  }, [flashCode]);
-
-  useEffect(() => {
-    if (!flashEnglish) return;
-    const t = setTimeout(() => setFlashEnglish(false), 950);
-    return () => clearTimeout(t);
-  }, [flashEnglish]);
 
   function handleSelectPreset(preset: PresetItem) {
     setActivePresetId(preset.id);
@@ -212,75 +335,11 @@ export default function HomePage() {
     }
   }
 
-  async function handleExplain() {
-    if (!code.trim()) {
-      setNotice({ message: "Paste some code first so I can explain it.", action: "explain" });
-      return;
-    }
-    setNotice(null);
-    setIsExplaining(true);
-    try {
-      const res = await explainCodeToEnglish({
-        rawCode: code,
-        language: effectiveLanguage,
-        tone,
-        accessToken: session?.access_token,
-      });
-      setEnglish(res.plain_english);
-      setFlashEnglish(true);
-      if (session?.access_token) {
-        toast.success("Explained and saved to your history!");
-      }
-    } catch (err) {
-      setNotice({
-        message: err instanceof Error ? err.message : "Could not explain this code right now.",
-        action: "explain",
-      });
-    } finally {
-      setIsExplaining(false);
-    }
-  }
-
   async function handleUpdateCode(overrideEnglish?: string) {
-    const targetEnglish = typeof overrideEnglish === "string" ? overrideEnglish : english;
-    if (!targetEnglish.trim()) {
-      setNotice({ message: "Write what you want the code to do in plain English first.", action: "sync" });
-      return;
-    }
-    if (typeof overrideEnglish === "string") {
-      setEnglish(overrideEnglish);
-      setFlashEnglish(true);
-    }
-    setNotice(null);
-    setIsSyncing(true);
-    try {
-      const res = await syncEnglishToCode({
-        originalCode: code || "# empty",
-        updatedEnglish: targetEnglish,
-        language: effectiveLanguage,
-        tone,
-        accessToken: session?.access_token,
-      });
-      setCode(res.updated_code);
-      setFlashCode(true);
-      toast.success(
-        session?.access_token ? "Code updated & saved!" : "Code updated!"
-      );
-    } catch (err) {
-      setNotice({
-        message: err instanceof Error ? err.message : "Could not update the code right now.",
-        action: "sync",
-      });
-    } finally {
-      setIsSyncing(false);
-    }
-  }
-
-  async function handleCopy(which: "code" | "english", value: string) {
-    if (!value) return;
-    await navigator.clipboard.writeText(value);
-    setCopiedPane(which);
-    setTimeout(() => setCopiedPane(null), 1600);
+    await handleSync({
+      overrideEnglish,
+      emptyMessage: "Write what you want the code to do in plain English first.",
+    });
   }
 
   return (
@@ -446,7 +505,7 @@ export default function HomePage() {
                 <textarea
                   aria-label="Code editor"
                   value={code}
-                  onChange={(e) => setCode(e.target.value)}
+                  onChange={(e) => handleCodeChange(e.target.value)}
                   onFocus={triggerWarmupIfStale}
                   onKeyDown={(e) => {
                     if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
@@ -460,25 +519,36 @@ export default function HomePage() {
                   className="w-full flex-1 resize-y rounded-xl border border-[#E6E1D8] bg-white p-3.5 font-mono text-[13px] leading-relaxed text-[#18181B] placeholder:text-[#9CA3AF] focus:border-[#C25934] focus:outline-none"
                 />
 
-                <div className="mt-3 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={handleExplain}
-                    disabled={isExplaining}
-                    className="inline-flex items-center gap-2 rounded-full bg-[#B44B27] px-5 py-2 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-[#9A3D1E] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B44B27]"
-                  >
-                    {isExplaining ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                        Explaining...
-                      </>
-                    ) : (
-                      <>
-                        Explain in English
-                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                      </>
-                    )}
-                  </button>
+                <div className="mt-3 flex flex-col items-end gap-1.5">
+                  <div className="flex items-center gap-2.5">
+                    <span className="hidden sm:inline text-xs text-[#6B7280]">Ctrl+↵</span>
+                    <button
+                      type="button"
+                      onClick={handleExplain}
+                      disabled={isExplaining}
+                      className="inline-flex items-center gap-2 rounded-full bg-[#B44B27] px-5 py-2 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-[#9A3D1E] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B44B27]"
+                    >
+                      {isExplaining ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                          Explaining...
+                        </>
+                      ) : (
+                        <>
+                          Explain in English
+                          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <p className="text-right text-[11px] text-[#52525B]">
+                    {user
+                      ? "Processed by third-party cloud AI providers and encrypted in your Saved history. Don't paste passwords, API keys, or secrets · "
+                      : "Processed by third-party cloud AI providers without account storage. Don't paste passwords, API keys, or secrets · "}
+                    <Link href="/privacy" className="underline hover:text-[#18181B]">
+                      Privacy Policy
+                    </Link>
+                  </p>
                 </div>
               </div>
 
@@ -497,23 +567,42 @@ export default function HomePage() {
                       Editable
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleCopy("english", english)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6E1D8] bg-white px-2.5 py-1 text-xs font-medium text-[#4B5563] hover:text-[#18181B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C25934]"
-                  >
-                    {copiedPane === "english" ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-[#2E6F5E]" aria-hidden="true" />
-                        Copied
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                        Copy English
-                      </>
-                    )}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!english) return;
+                        const md = formatStudyNotesMarkdown({
+                          language: effectiveLanguage,
+                          code,
+                          plainEnglish: english,
+                        });
+                        await navigator.clipboard.writeText(md);
+                        toast.success("Study notes copied as Markdown!");
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6E1D8] bg-white px-2.5 py-1 text-xs font-medium text-[#4B5563] hover:text-[#18181B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C25934]"
+                    >
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      Copy Markdown
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy("english", english)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6E1D8] bg-white px-2.5 py-1 text-xs font-medium text-[#4B5563] hover:text-[#18181B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C25934]"
+                    >
+                      {copiedPane === "english" ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-[#2E6F5E]" aria-hidden="true" />
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                          Copy English
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
 
                 <StagedProgressBanner mode="explain" active={isExplaining} />

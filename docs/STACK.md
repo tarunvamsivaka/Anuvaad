@@ -20,24 +20,22 @@
 | `asyncpg` | `>=0.29.0` | High-performance asynchronous PostgreSQL driver |
 | `alembic` | `>=1.13.0` | Database schema migrations |
 | `tree-sitter` | `>=0.23.0` | Deterministic concrete syntax tree and AST analysis |
-| `tree-sitter-language-pack` | `>=1.20.0` | Universal multi-language grammar parser fallback |
+| `tree-sitter-language-pack` | `>=1.20.0,<2.0.0` | Universal multi-language grammar parser fallback |
 | `openai` | `>=1.40.0` | Client for Groq, NVIDIA NIM, OpenRouter |
 | `google-genai` | `>=0.1.0` | Client for Google Gemini (`gemini-3.5-flash-lite`) |
-| `redis` | `>=5.0.0` | Redis client for token bucket quotas and cache |
-| `stripe` | `>=10.0.0` | Stripe payment checkout and webhook verification |
+| `redis` | `>=5.0.0` | Redis client for token bucket quotas and cache (with in-memory LRU fallback) |
 | `cryptography` | `>=42.0.0` | AES-GCM and Fernet envelope encryption |
-| `celery` | `>=5.4.0` | Asynchronous task queue runner |
 
 ## Production Dependencies (Frontend)
 | Package | Version | Purpose |
 | :--- | :--- | :--- |
-| `next` | `16.3.8` | React App Router framework with Turbopack / Webpack |
-| `react` | `19.2.4` | Modern React UI runtime |
-| `react-dom` | `19.2.4` | React DOM renderer |
-| `tailwindcss` | `4.x` | High-performance CSS utility engine |
-| `@monaco-editor/react` | `^4.7.0` | Dual-pane syntax-highlighted code editor |
-| `zustand` | `^5.0.15` | Minimal client state management |
-| `swr` | `^2.4.1` | Client data fetching with deduplication and caching |
+| `next` | `^16.3.8` | React App Router framework with Turbopack / Webpack |
+| `react` | `^19.2.4` | Modern React UI runtime |
+| `react-dom` | `^19.2.4` | React DOM renderer |
+| `tailwindcss` | `^4` | High-performance CSS utility engine |
+| `@supabase/ssr` | `^0.10.2` | Supabase Auth SSR integration |
+| `@supabase/supabase-js` | `^2.104.1` | Supabase client SDK |
+| `sonner` | `^2.0.7` | Calm toast notifications |
 | `lucide-react` | `^1.24.0` | Clean SVG iconography |
 | `@ducanh2912/next-pwa` | `^10.2.9` | Progressive Web App offline service worker |
 
@@ -57,9 +55,10 @@
 ## Infrastructure & Hosting ($0.00/Month Zero-Budget)
 | Service | Provider | Tier / Configuration |
 | :--- | :--- | :--- |
-| **FastAPI Backend** | Render | Web Service (FastAPI ASGI) |
-| **Celery Worker** | Render | Background Worker Service (`anuvaad-celery-worker`) |
-| **Next.js Frontend** | Vercel | Edge Network & Serverless Hosting |
+| **FastAPI Backend** | Render | Web Service (FastAPI ASGI, hardened CSP/COOP, `v2.2` cache) |
+| **Keep-Warm Ping** | cron-job.org | 10-minute scheduled GET to `/health/live` |
+| **Weekly DB Backup** | GitHub Actions | Weekly `pg_dump` via `.github/workflows/db-backup.yml` (30-day artifact retention) |
+| **Next.js Frontend** | Vercel | Edge Network & Serverless Hosting (`useTranslationWorkbench`, `/explain/[lang]` SSG, hardened CSP/COOP) |
 | **PostgreSQL Database** | Supabase | Free Tier (500MB DB, pgvector, SSL enabled) |
 | **Distributed Cache** | Upstash Redis | Free Serverless Tier (10,000 req/day) |
 | **AI Gateway Primary** | Groq Cloud | Free Tier (`openai/gpt-oss-20b` fast path / `openai/gpt-oss-120b`) |
@@ -80,7 +79,5 @@
 | `GEMINI_API_KEY` | Google Gemini API key (Fallback #1) | Optional | Yes |
 | `NVIDIA_API_KEY` | NVIDIA NIM API key (Fallback #2) | Optional | Yes |
 | `OPENROUTER_API_KEY` | OpenRouter API key (Fallback #3) | Optional | Yes |
-| `STRIPE_SECRET_KEY` | Stripe secret key for payment processing | Yes | Yes |
-| `STRIPE_WEBHOOK_SECRET`| Stripe webhook signature verification key | Yes | Yes |
 | `TESTING` | Set to `"true"` to run local mock test harnesses | No | No |
 | `AIRGAP_MODE` | Set to `"1"` to force local Ollama offline execution | No | No |

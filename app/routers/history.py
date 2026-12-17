@@ -457,9 +457,11 @@ async def get_admin_dashboard_stats(email: str = Depends(get_user_email)):
     cache_stats["cache_type"] = "redis" if getattr(cache, "client", None) else "lru"
 
     MODEL_PRICING = {
-        "llama-3.3-70b-versatile": 0.0006,
-        "deepseek-chat": 0.0004,
-        "deepseek-reasoner": 0.005,
+        "openai/gpt-oss-20b": 0.0,
+        "openai/gpt-oss-120b": 0.0,
+        "gemini-3.5-flash-lite": 0.0,
+        "nvidia/nemotron-3.5-lightning-30b-a3b": 0.0,
+        "openrouter/free": 0.0,
     }
     # H-03: Read from Redis via snapshot() so all workers' counts are aggregated
     metrics_snapshot = await metrics.snapshot()

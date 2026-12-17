@@ -13,11 +13,10 @@ import os
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
 
 from app.core.quota import (
     check_and_track_groq_limits,
-    enforce_quotas_and_protection,
     estimate_tokens,
 )
 from app.domain.quota.policy import compute_quota_policy
@@ -89,65 +88,6 @@ class TestTokenEstimationAndGroqLimits:
                 assert exc.detail["limit_type"] == "rpm_limit"
 
 
-@pytest.mark.skipif(
-    os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
-    reason="Legacy V1 tier/char limits replaced in V2",
-)
-class TestGuestAndUserRateLimiting:
-    """Verify Client IP Guest rate limiting and User Daily Quota."""
-
-    @pytest.mark.asyncio
-    async def test_guest_translation_within_limit(self):
-        req = MagicMock(spec=Request)
-        req.client.host = "192.168.1.50"
-        req.headers = {}
-
-        with patch("app.core.quota.cache.incr_rate_limit", new_callable=AsyncMock, return_value=3):
-            is_pro, daily_limit, deduct_credit, cooldown = await enforce_quotas_and_protection(
-                req, email=None, char_count=100
-            )
-            assert is_pro is False
-            assert daily_limit == 5
-            assert deduct_credit is False
-
-    @pytest.mark.asyncio
-    async def test_guest_translation_limit_exceeded_raises_structured_429(self):
-        req = MagicMock(spec=Request)
-        req.client.host = "192.168.1.50"
-        req.headers = {}
-
-        with patch("app.core.quota.cache.incr_rate_limit", new_callable=AsyncMock, return_value=6):
-            with pytest.raises(HTTPException) as exc_info:
-                await enforce_quotas_and_protection(req, email=None, char_count=100)
-
-            exc = exc_info.value
-            assert exc.status_code == 429
-            assert isinstance(exc.detail, dict)
-            assert exc.detail["limit_type"] == "guest_daily_limit"
-            assert exc.detail["tier_limit"] == 5
-            assert 1 <= int(exc.headers["Retry-After"]) <= 86400
-
-    @pytest.mark.asyncio
-    async def test_signed_in_user_daily_limit_exceeded_raises_structured_429(self):
-        req = MagicMock(spec=Request)
-        req.headers = {}
-
-        with (
-            patch("app.core.quota.get_user_pro_status", new_callable=AsyncMock, return_value=False),
-            patch("app.core.quota.increment_today_usage_count", new_callable=AsyncMock, return_value=26),
-            patch("app.core.quota.get_user_credits", new_callable=AsyncMock, return_value=0),
-        ):
-            with pytest.raises(HTTPException) as exc_info:
-                await enforce_quotas_and_protection(req, email="freeuser@example.com", char_count=100)
-
-            exc = exc_info.value
-            assert exc.status_code == 429
-            assert isinstance(exc.detail, dict)
-            assert exc.detail["limit_type"] == "user_daily_limit"
-            assert exc.detail["tier_limit"] == 25
-            assert 1 <= int(exc.headers["Retry-After"]) <= 86400
-
-
 class TestModelFailover:
     """Verify model fallback from primary to llama-3.1-8b-instant on 429 error."""
 
@@ -189,49 +129,3 @@ class TestModelFailover:
 
             assert "Groq Llama 3.1 8B" in model_name or "fallback" in model_name.lower()
             assert "b1" in res_text
-
-
-@pytest.mark.skipif(
-    os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
-    reason="Legacy V1 tier/char limits replaced in V2",
-)
-class TestWireContract429Response:
-    """Verify FastAPI TestClient HTTP 429 response wire contract and headers."""
-
-    def test_demo_endpoint_429_wire_contract(self, client):
-        """Test demo translation endpoint when rate limit is exceeded returning structured 429 payload."""
-        with patch("app.routers.demo.cache.incr_rate_limit", new_callable=AsyncMock, return_value=4):
-            response = client.post(
-                "/api/v1/demo/translate",
-                json={"language": "javascript", "mode": "code-to-english"},
-            )
-            assert response.status_code == 429
-            assert response.headers.get("Retry-After") == "86400"
-
-            data = response.json()
-            assert isinstance(data, dict)
-            assert data.get("detail") == "Demo daily limit reached."
-            assert data.get("limit_type") == "daily_quota"
-            assert data.get("retry_after_seconds") == 86400
-            assert data.get("tier_limit") == 5
-
-    def test_user_quota_exceeded_wire_contract(self, client):
-        """Test signed-in user daily quota rate limit returning structured 429 payload over HTTP wire."""
-        with (
-            patch("app.core.quota.get_user_pro_status", new_callable=AsyncMock, return_value=False),
-            patch("app.core.quota.increment_today_usage_count", new_callable=AsyncMock, return_value=26),
-            patch("app.core.quota.get_user_credits", new_callable=AsyncMock, return_value=0),
-        ):
-            response = client.post(
-                "/api/v1/code-to-english",
-                json={"raw_code": "print('hello')", "language": "python"},
-            )
-            assert response.status_code == 429
-            assert 1 <= int(response.headers.get("Retry-After", "0")) <= 86400
-
-            data = response.json()
-            assert isinstance(data, dict)
-            assert "Daily translation limit reached for free tier" in data.get("detail", "")
-            assert data.get("limit_type") == "user_daily_limit"
-            assert 1 <= data.get("retry_after_seconds", 0) <= 86400
-            assert data.get("tier_limit") == 25

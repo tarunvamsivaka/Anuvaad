@@ -1,0 +1,65 @@
+name: Weekly Supabase Backup
+
+# Runs every Sunday at 04:00 UTC to create a compressed PostgreSQL custom-format
+# backup of Supabase and store it as a 30-day GitHub Actions artifact.
+#
+# Configured secret required in GitHub Repository Settings:
+#   - SUPABASE_BACKUP_DB_URL (Direct PostgreSQL connection URI)
+
+on:
+  schedule:
+    - cron: '0 4 * * 0'  # Sundays at 04:00 UTC
+  workflow_dispatch:     # Allow manual trigger from GitHub Actions tab
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    name: Backup Supabase Database
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check Backup Secret
+        id: check
+        env:
+          SUPABASE_BACKUP_DB_URL: ${{ secrets.SUPABASE_BACKUP_DB_URL }}
+        run: |
+          if [ -z "$SUPABASE_BACKUP_DB_URL" ]; then
+            echo "⚠️  SUPABASE_BACKUP_DB_URL secret not set — skipping weekly backup."
+            echo "   Set it in GitHub repo Settings → Secrets → SUPABASE_BACKUP_DB_URL"
+            echo "has_secret=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "has_secret=true" >> "$GITHUB_OUTPUT"
+
+      - name: Install PostgreSQL Client
+        if: steps.check.outputs.has_secret == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-17
+
+      - name: Dump & Verify Compressed Backup
+        if: steps.check.outputs.has_secret == 'true'
+        id: dump
+        env:
+          SUPABASE_BACKUP_DB_URL: ${{ secrets.SUPABASE_BACKUP_DB_URL }}
+        run: |
+          TIMESTAMP=$(date -u +%Y%m%dT%H%M%SZ)
+          BACKUP_FILE="anuvaad-supabase-backup-${TIMESTAMP}.dump.gz"
+          pg_dump --no-owner --no-privileges --format=custom "$SUPABASE_BACKUP_DB_URL" | gzip -9 > "$BACKUP_FILE"
+          test -s "$BACKUP_FILE"
+          gzip -t "$BACKUP_FILE"
+          echo "backup_file=$BACKUP_FILE" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Backup Artifact
+        if: steps.check.outputs.has_secret == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.dump.outputs.backup_file }}
+          path: ${{ steps.dump.outputs.backup_file }}
+          retention-days: 30
+          if-no-files-found: error
