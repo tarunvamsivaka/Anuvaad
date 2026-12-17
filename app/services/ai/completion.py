@@ -148,17 +148,8 @@ async def get_completion(
                     "client": AsyncOpenAI(
                         api_key=k, base_url="https://generativelanguage.googleapis.com/v1beta/openai/"
                     ),
-                    "model": "gemini-2.0-flash",
-                    "name": "BYOK Gemini 2.0 Flash",
-                }
-            )
-            candidates.append(
-                {
-                    "client": AsyncOpenAI(
-                        api_key=k, base_url="https://generativelanguage.googleapis.com/v1beta/openai/"
-                    ),
-                    "model": "gemini-1.5-flash",
-                    "name": "BYOK Gemini 1.5 Flash",
+                    "model": "gemini-3.5-flash-lite",
+                    "name": "BYOK Gemini 3.5 Flash-Lite",
                 }
             )
 

@@ -2,7 +2,6 @@ import base64
 import os
 from unittest.mock import MagicMock, patch
 
-import pytest
 from fastapi import Request
 from fastapi.testclient import TestClient
 
@@ -60,54 +59,7 @@ class TestSecurityBoundaries:
             detected_ip = get_client_ip(req)
             assert detected_ip == "10.0.0.1"
 
-    # 3. Cryptographic Webhook Replay and Forgery Defense
-    @pytest.mark.skipif(
-        os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
-        reason="Enterprise routers disabled in V2",
-    )
-    def test_stripe_webhook_rejects_missing_signature(self):
-        resp = client.post("/api/v1/billing/webhook/stripe", json={"type": "ping"})
-        assert resp.status_code in (400, 401, 403, 422, 503)
-
-    @pytest.mark.skipif(
-        os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
-        reason="Enterprise routers disabled in V2",
-    )
-    def test_stripe_webhook_rejects_forged_signature(self):
-        import stripe
-
-        with (
-            patch("app.routers.billing.STRIPE_WEBHOOK_SECRET", "whsec_test_123"),
-            patch(
-                "app.routers.billing.stripe.Webhook.construct_event",
-                side_effect=stripe.SignatureVerificationError("invalid sig", "sig"),
-            ),
-        ):
-            resp = client.post(
-                "/api/v1/billing/webhook/stripe",
-                content=b'{"id":"evt_invalid"}',
-                headers={"stripe-signature": "forged_signature"},
-            )
-            assert resp.status_code == 400
-
-    @pytest.mark.skipif(
-        os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
-        reason="Enterprise routers disabled in V2",
-    )
-    def test_razorpay_webhook_rejects_forged_signature(self):
-        with (
-            patch("app.routers.billing.RAZORPAY_WEBHOOK_SECRET", "secret_123"),
-            patch("app.routers.billing.razorpay_client") as mock_rz,
-        ):
-            mock_rz.utility.verify_webhook_signature.side_effect = Exception("Signature verification failed")
-            resp = client.post(
-                "/api/v1/webhook/razorpay",
-                content=b'{"event": "payment.captured"}',
-                headers={"x-razorpay-signature": "forged_invalid_signature_hex"},
-            )
-            assert resp.status_code == 400
-
-    # 4. Zero Code Retention (ZDR) Cryptographic Verification
+    # 3. Zero Code Retention (ZDR) Cryptographic Verification
     def test_zdr_audit_receipt_digest_integrity(self):
         user_id = "test_user_42"
         raw_code = "def secure_algo(): return 42"

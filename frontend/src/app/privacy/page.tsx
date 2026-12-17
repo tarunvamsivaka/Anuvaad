@@ -60,17 +60,29 @@ export default function PrivacyPage() {
 
           <section>
             <h2 className="mb-3 font-serif text-xl font-normal text-[#18181B]">
-              2. Code Processing
+              2. Code Processing &amp; Third-Party AI Terms
             </h2>
             <p>
               Explanation requests send the code or plain-English prompt you
-              submit to Anuvaad&apos;s API and to the AI provider selected for
-              that request. AI providers process those requests under their own
-              terms and retention practices. When you are signed in, your
-              explanations are saved to your personal History so you can revisit
-              them later, and you can delete individual items or clear your
-              saved history anytime. A translation is visible to others only if
-              you explicitly create a share link.
+              submit to Anuvaad&apos;s API and to the third-party AI provider
+              selected for that request. Anuvaad itself never trains on your
+              code, and our primary provider (Groq) defaults to no routine prompt
+              retention. However, free-tier fallback providers (including Google
+              Gemini free tier, NVIDIA NIM, and OpenRouter free routes) are
+              governed by each provider&apos;s own terms and may log or use
+              inputs to improve their services.
+            </p>
+            <p className="mt-3 font-medium text-[#18181B]">
+              Do not submit passwords, API keys, proprietary source code, or
+              personal secrets.
+            </p>
+            <p className="mt-3">
+              When you are signed out, Anuvaad does not store your runs in an
+              account. When you are signed in, your explanations are encrypted
+              and saved to your personal History so you can revisit them later,
+              and you can delete individual items or clear your saved history
+              anytime. A translation is visible to others only if you explicitly
+              create a share link.
             </p>
           </section>
 

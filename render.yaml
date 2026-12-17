@@ -30,6 +30,9 @@ services:
       - key: ENV
         value: production
 
+      - key: PYTHON_VERSION
+        value: "3.11.11"
+
       # ── REQUIRED: Set all values below in Render Dashboard → Environment ─
       # ── AI Models (4-Provider V2 Failover Chain) ─────────────────────────
       - key: GROQ_API_KEY

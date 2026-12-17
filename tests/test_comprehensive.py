@@ -143,69 +143,7 @@ class TestRedisDown:
 
 
 # ═══════════════════════════════════════════════════════════════
-# 4. WORKSPACE API — AUTH GATING
-# ═══════════════════════════════════════════════════════════════
-
-
-@pytest.mark.skipif(
-    os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
-    reason="Enterprise routers disabled in V2",
-)
-class TestWorkspaceAuthGating:
-    """Verify workspace endpoints reject unauthenticated requests."""
-
-    def test_create_workspace_requires_auth(self, client_no_auth):
-        res = client_no_auth.post("/api/workspaces", json={"name": "Test Team"})
-        assert res.status_code in (401, 422)  # 401 from our check, 422 from Pydantic
-
-    def test_list_workspaces_requires_auth(self, client_no_auth):
-        res = client_no_auth.get("/api/workspaces")
-        assert res.status_code in (401, 422)
-
-    def test_list_members_requires_auth(self, client_no_auth):
-        res = client_no_auth.get("/api/workspaces/some-id/members")
-        assert res.status_code in (401, 422)
-
-    def test_invite_requires_auth(self, client_no_auth):
-        res = client_no_auth.post("/api/workspaces/some-id/invite", json={"email": "user@test.com"})
-        assert res.status_code in (401, 422)
-
-
-# ═══════════════════════════════════════════════════════════════
-# 5. WORKSPACE VALIDATION
-# ═══════════════════════════════════════════════════════════════
-
-
-@pytest.mark.skipif(
-    os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
-    reason="Enterprise routers disabled in V2",
-)
-class TestWorkspaceValidation:
-    """Validate Pydantic models for workspace endpoints."""
-
-    def test_create_workspace_empty_name_rejected(self, client_with_auth):
-        res = client_with_auth.post("/api/workspaces", json={"name": ""})
-        assert res.status_code == 422
-
-    def test_create_workspace_name_too_long(self, client_with_auth):
-        res = client_with_auth.post("/api/workspaces", json={"name": "x" * 101})
-        assert res.status_code == 422
-
-    def test_create_workspace_missing_name(self, client_with_auth):
-        res = client_with_auth.post("/api/workspaces", json={})
-        assert res.status_code == 422
-
-    def test_invite_empty_email_rejected(self, client_with_auth):
-        res = client_with_auth.post("/api/workspaces/test-id/invite", json={"email": "ab"})
-        assert res.status_code == 422
-
-    def test_invite_missing_email(self, client_with_auth):
-        res = client_with_auth.post("/api/workspaces/test-id/invite", json={})
-        assert res.status_code == 422
-
-
-# ═══════════════════════════════════════════════════════════════
-# 6. PYDANTIC MODEL VALIDATION — ALL ENDPOINTS
+# 4. PYDANTIC MODEL VALIDATION — ALL ENDPOINTS
 # ═══════════════════════════════════════════════════════════════
 
 
@@ -524,73 +462,6 @@ class TestRateLimitingExtended:
 # ═══════════════════════════════════════════════════════════════
 
 
-@pytest.mark.skipif(
-    os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
-    reason="Enterprise routers disabled in V2",
-)
-class TestRazorpayWebhookExtended:
-    """Extended Razorpay webhook tests."""
-
-    def test_subscription_activated(self, client):
-        event = {
-            "event": "subscription.activated",
-            "payload": {
-                "subscription": {
-                    "entity": {
-                        "id": "sub_abc123",
-                        "notes": {"user_email": "pro@example.com"},
-                    }
-                }
-            },
-        }
-        res = client.post("/api/webhook/razorpay", json=event)
-        assert res.status_code == 200
-        assert res.json()["received"] is True
-
-    def test_subscription_charged(self, client):
-        event = {
-            "event": "subscription.charged",
-            "payload": {
-                "subscription": {
-                    "entity": {
-                        "id": "sub_abc123",
-                        "notes": {"user_email": "pro@example.com"},
-                    }
-                }
-            },
-        }
-        res = client.post("/api/webhook/razorpay", json=event)
-        assert res.status_code == 200
-
-    def test_subscription_cancelled(self, client):
-        event = {
-            "event": "subscription.cancelled",
-            "payload": {
-                "subscription": {
-                    "entity": {
-                        "id": "sub_abc123",
-                        "notes": {"user_email": "pro@example.com"},
-                    }
-                }
-            },
-        }
-        res = client.post("/api/webhook/razorpay", json=event)
-        assert res.status_code == 200
-
-    def test_payment_failed(self, client):
-        event = {
-            "event": "payment.failed",
-            "payload": {"payment": {"entity": {"email": "pro@example.com"}}},
-        }
-        res = client.post("/api/webhook/razorpay", json=event)
-        assert res.status_code == 200
-
-    def test_webhook_unhandled_event(self, client):
-        event = {"event": "some.unhandled.event", "payload": {}}
-        res = client.post("/api/webhook/razorpay", json=event)
-        assert res.status_code == 200
-
-
 # ═══════════════════════════════════════════════════════════════
 # 11. HEALTH ENDPOINT EXTENDED
 # ═══════════════════════════════════════════════════════════════
@@ -606,14 +477,6 @@ class TestHealthExtended:
     def test_health_llm_configured_flag(self, client):
         data = client.get("/api/health").json()
         assert "llm_configured" in data
-
-    @pytest.mark.skipif(
-        os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
-        reason="Enterprise routers disabled in V2",
-    )
-    def test_health_razorpay_configured_flag(self, client):
-        data = client.get("/api/health").json()
-        assert data["razorpay_configured"] is True
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -676,14 +539,6 @@ class TestHTTPMethodValidation:
 
     def test_code_to_english_rejects_get(self, client):
         res = client.get("/api/code-to-english")
-        assert res.status_code == 405
-
-    @pytest.mark.skipif(
-        os.getenv("ENABLE_ENTERPRISE_ROUTERS", "false").lower() != "true",
-        reason="Enterprise routers disabled in V2",
-    )
-    def test_webhook_rejects_get(self, client):
-        res = client.get("/api/webhook/razorpay")
         assert res.status_code == 405
 
     def test_nonexistent_route_returns_404(self, client):

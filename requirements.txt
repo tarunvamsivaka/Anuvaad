@@ -65,7 +65,8 @@ tree-sitter-sql>=0.3.0
 # Sprint 4 (universal): 370+ language fallback via pre-compiled grammar pack
 # Provides parsers for Elixir, Dart, R, Bash, Clojure, Erlang, Haskell, Zig,
 # COBOL, Fortran, and 360+ more — zero additional pip installs required
-tree-sitter-language-pack>=1.20.0
+# Cap <2.0.0: >=2.1.0 requires manylinux_2_38 (unavailable on Render), whereas 1.29.x ships manylinux_2_34 wheels
+tree-sitter-language-pack>=1.20.0,<2.0.0
 
 # Sprint 8: OpenTelemetry Observability → Grafana Cloud (free tier)
 # Auto-instruments FastAPI routes, SQLAlchemy queries, httpx calls
