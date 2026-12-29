@@ -207,6 +207,7 @@ async def lifespan(app: FastAPI):
 _is_production = IS_PRODUCTION
 _docs_url = "/docs" if not _is_production else None
 _redoc_url = "/redoc" if not _is_production else None
+_openapi_url = "/openapi.json" if not _is_production else None
 
 app = FastAPI(
     title="Anuvaad API",
@@ -235,6 +236,7 @@ app = FastAPI(
     ],
     docs_url=_docs_url,
     redoc_url=_redoc_url,
+    openapi_url=_openapi_url,
     lifespan=lifespan,
 )
 
