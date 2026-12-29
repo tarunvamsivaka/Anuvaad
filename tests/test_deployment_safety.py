@@ -129,3 +129,36 @@ async def test_alembic_head_check_is_non_blocking_on_mismatch(monkeypatch):
 
     # Should complete cleanly without raising RuntimeError
     await app_main._verify_alembic_head()
+
+
+@pytest.mark.asyncio
+async def test_health_checks_are_exempt_from_metrics_redis_writes():
+    """Verify health check and metrics endpoints do not call metrics.record_request."""
+    from unittest.mock import AsyncMock, MagicMock, patch
+
+    from fastapi import Request
+
+    from app.api.middleware.metrics_mw import metrics_middleware
+
+    with patch("app.api.middleware.metrics_mw.metrics.record_request") as mock_record:
+        for path in [
+            "/api/health",
+            "/api/v1/health",
+            "/api/health/live",
+            "/api/health/ready",
+            "/api/metrics",
+        ]:
+            scope = {
+                "type": "http",
+                "method": "GET",
+                "path": path,
+                "headers": [(b"host", b"testserver")],
+            }
+            request = Request(scope)
+            call_next = AsyncMock(return_value=MagicMock(status_code=200))
+
+            response = await metrics_middleware(request, call_next)
+            assert response.status_code == 200
+            call_next.assert_awaited_once_with(request)
+
+        mock_record.assert_not_called()

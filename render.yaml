@@ -23,7 +23,7 @@ services:
     # database changes through the Supabase migration workflow before deploying.
     startCommand: gunicorn main:app --worker-class uvicorn.workers.UvicornWorker --workers ${WEB_CONCURRENCY:-1} --bind 0.0.0.0:$PORT --timeout 120 --keep-alive 5
 
-    healthCheckPath: /api/health
+    healthCheckPath: /health/live
 
     envVars:
       # ── Runtime environment ──────────────────────────────────────────────

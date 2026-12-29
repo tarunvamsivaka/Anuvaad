@@ -191,7 +191,7 @@ class RedisCache:
                     socket_timeout=1.0,
                     socket_connect_timeout=1.0,
                     retry_on_timeout=True,
-                    health_check_interval=10,
+                    health_check_interval=int(os.getenv("REDIS_HEALTH_CHECK_INTERVAL", "0")),
                     socket_keepalive=True,
                 )
                 self._backend = "redis"

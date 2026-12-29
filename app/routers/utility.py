@@ -3,6 +3,7 @@ import base64
 import os
 import re
 import secrets
+import time
 from datetime import UTC
 
 import httpx
@@ -264,14 +265,28 @@ async def fetch_raw_content(client: httpx.AsyncClient, url: str) -> str:
     return resp.text
 
 
+_REDIS_PING_CACHE_TTL_SECONDS = 60.0
+_redis_ping_cache: tuple[float, bool] | None = None
+
+
+async def _cached_redis_ping() -> bool:
+    """Cache Redis ping results briefly to avoid burning quota on health probes."""
+    global _redis_ping_cache
+    now = time.monotonic()
+    if _redis_ping_cache is not None and (now - _redis_ping_cache[0]) < _REDIS_PING_CACHE_TTL_SECONDS:
+        return _redis_ping_cache[1]
+    ok = False
+    try:
+        await cache.ping()
+        ok = True
+    except Exception:
+        ok = False
+    _redis_ping_cache = (now, ok)
+    return ok
+
+
 async def _compute_health_status() -> tuple[dict, int, list[str]]:
-    redis_ok = False
-    if cache.client:
-        try:
-            await cache.ping()
-            redis_ok = True
-        except Exception:
-            pass
+    redis_ok = await _cached_redis_ping() if cache.client else False
 
     llm_configured = bool(GROQ_API_KEY) or bool(DEEPSEEK_API_KEY)
     jwt_configured = bool(SUPABASE_JWT_SECRET)
