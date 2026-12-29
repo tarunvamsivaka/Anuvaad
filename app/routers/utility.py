@@ -286,7 +286,7 @@ async def _cached_redis_ping() -> bool:
 
 
 async def _compute_health_status() -> tuple[dict, int, list[str]]:
-   redis_ok = await _cached_redis_ping() if cache.client else False
+    redis_ok = await _cached_redis_ping() if cache.client else False
 
     llm_configured = bool(GROQ_API_KEY) or bool(DEEPSEEK_API_KEY)
     jwt_configured = bool(SUPABASE_JWT_SECRET)
