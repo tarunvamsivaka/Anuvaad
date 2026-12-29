@@ -264,6 +264,7 @@ async def fetch_raw_content(client: httpx.AsyncClient, url: str) -> str:
         raise HTTPException(status_code=502, detail=f"GitHub returned status {resp.status_code}")
     return resp.text
 
+
 _REDIS_PING_CACHE_TTL_SECONDS = 60.0
 _redis_ping_cache: tuple[float, bool] | None = None
 
@@ -282,7 +283,6 @@ async def _cached_redis_ping() -> bool:
         ok = False
     _redis_ping_cache = (now, ok)
     return ok
-
 
 
 async def _compute_health_status() -> tuple[dict, int, list[str]]:
