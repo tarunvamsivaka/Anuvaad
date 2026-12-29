@@ -130,6 +130,7 @@ async def test_alembic_head_check_is_non_blocking_on_mismatch(monkeypatch):
     # Should complete cleanly without raising RuntimeError
     await app_main._verify_alembic_head()
 
+
 @pytest.mark.asyncio
 async def test_health_checks_are_exempt_from_metrics_redis_writes():
     """Verify health check and metrics endpoints do not call metrics.record_request."""
